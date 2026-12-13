@@ -350,7 +350,7 @@ if (!configured) {
       const distance = value => `${number(value)} ${unit}`;
       const ats = Number(data.atsDistance || 0), ets2 = Number(data.ets2Distance || 0);
       put("urf-stat-drivers", number(data.activeDrivers));
-      put("urf-stat-ats-distance", distance(data.atsDistance));
+      put("urf-stat-ats-distance", `${number(Number(data.atsDistance || 0) * 0.621371)} mi`);
       put("urf-stat-ets2-distance", distance(data.ets2Distance));
       put("urf-stat-total-distance", distance(data.totalDistance ?? ats + ets2));
       put("urf-stat-deliveries", number(data.deliveriesCompleted));
