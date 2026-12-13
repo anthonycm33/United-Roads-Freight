@@ -74,6 +74,9 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error(error.message);
+  console.error("ERROR MESSAGE:", error.message);
+  console.error("ERROR CODE:", error.code);
+  console.error("ERROR DETAILS:", error.details || "None");
+  console.error("ERROR STACK:", error.stack);
   process.exitCode = 1;
 });
