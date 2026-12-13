@@ -1,82 +1,191 @@
+
 const admin = require("firebase-admin");
 
 const BASE = "https://e.truckyapp.com/api";
 const COMPANY_ID = "21594";
-const GAME_ATS = 2;
+
+// Trucky game IDs: 1 = ETS2, 2 = ATS
+const GAMES = {
+  ATS: 2,
+  ETS2: 1
+};
 
 function required(name) {
   const value = process.env[name];
-  if (!value) throw new Error(`Missing required environment variable: ${name}`);
+  if (!value) throw new Error(`Missing environment variable: ${name}`);
   return value;
 }
 
 async function truckyGet(path) {
   const response = await fetch(`${BASE}${path}`, {
     headers: {
-      "Accept": "application/json",
+      Accept: "application/json",
       "Content-Type": "application/json",
       "User-Agent": "United Roads Freight",
       "X-ACCESS-TOKEN": required("TRUCKY_API_TOKEN")
     }
   });
+
   const body = await response.text();
+
   if (!response.ok) {
-    throw new Error(`Trucky API ${response.status} for ${path}: ${body.slice(0, 500)}`);
+    throw new Error(
+      `Trucky API ${response.status} for ${path}: ${body.slice(0, 500)}`
+    );
   }
-  try { return JSON.parse(body); }
-  catch { throw new Error(`Trucky returned non-JSON data for ${path}`); }
+
+  return JSON.parse(body);
+}
+
+function currentMonthDates() {
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth();
+
+  const start = new Date(Date.UTC(year, month, 1));
+  const end = new Date(Date.UTC(year, month + 1, 0));
+
+  return {
+    month: month + 1,
+    year,
+    from: start.toISOString().slice(0, 10),
+    to: end.toISOString().slice(0, 10)
+  };
+}
+
+async function getDistance(gameId, dates) {
+  const params = new URLSearchParams({
+    month: String(dates.month),
+    year: String(dates.year),
+    game: String(gameId),
+    company_id: COMPANY_ID,
+    perPage: "100",
+    page: "1",
+    stats_type: "real_miles"
+  });
+
+  const result = await truckyGet(
+    `/v1/companies/leaderboards?${params}`
+  );
+
+  const rows = Array.isArray(result.data) ? result.data : [];
+
+  const company = rows.find(
+    row => Number(row.company_id) === Number(COMPANY_ID)
+  );
+
+  if (!company) {
+    console.log(`No leaderboard entry found for game ${gameId}.`);
+    return {
+      distance: 0,
+      unit: "km"
+    };
+  }
+
+  return {
+    distance: Number(company.driven_distance || 0),
+    unit: company.distance_unit || "km"
+  };
+}
+
+async function getCompletedJobs(gameId, dates) {
+  const params = new URLSearchParams({
+    page: "1",
+    status: "completed",
+    game_id: String(gameId),
+    dateFrom: dates.from,
+    dateTo: dates.to
+  });
+
+  const result = await truckyGet(
+    `/v1/company/${COMPANY_ID}/jobs?${params}`
+  );
+
+  return Number(result.total ?? result.data?.length ?? 0);
 }
 
 async function main() {
-  const serviceAccount = JSON.parse(required("FIREBASE_SERVICE_ACCOUNT"));
+  const serviceAccount = JSON.parse(
+    required("FIREBASE_SERVICE_ACCOUNT")
+  );
+
   if (!admin.apps.length) {
-    admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+    admin.initializeApp({
+      credential: admin.credential.cert(serviceAccount)
+    });
   }
+
   const db = admin.firestore();
+  const dates = currentMonthDates();
 
-  // Trucky's OpenAPI specification defines company detail, all-time stats,
-  // and monthly stats at these endpoints. Company ID 21594 is URF.
-  const [company, allTime, monthly] = await Promise.all([
-    truckyGet(`/v1/company/${COMPANY_ID}`),
-    truckyGet(`/v1/company/${COMPANY_ID}/stats`),
-    truckyGet(`/v1/company/${COMPANY_ID}/stats/monthly`)
-  ]);
+  console.log("Retrieving United Roads Freight statistics...");
+  console.log(`Month: ${dates.month}/${dates.year}`);
 
-  const ats = monthly.ats || {};
-  const ets2 = monthly.ets2 || {};
-  const unit = company.preferred_distance_unit || "km";
-  const atsDistance = Number(ats.real || 0);
-  const ets2Distance = Number(ets2.real || 0);
+  const [company, allTime, ats, ets2, atsJobs, ets2Jobs] =
+    await Promise.all([
+      truckyGet(`/v1/company/${COMPANY_ID}`),
+      truckyGet(`/v1/company/${COMPANY_ID}/stats`),
+      getDistance(GAMES.ATS, dates),
+      getDistance(GAMES.ETS2, dates),
+      getCompletedJobs(GAMES.ATS, dates),
+      getCompletedJobs(GAMES.ETS2, dates)
+    ]);
+
+  if (ats.unit !== ets2.unit) {
+    throw new Error(
+      `Distance units do not match: ATS=${ats.unit}, ETS2=${ets2.unit}`
+    );
+  }
+
+  const unit = ats.unit;
+  const atsDistance = ats.distance;
+  const ets2Distance = ets2.distance;
 
   const publicStats = {
     source: "Trucky VTC Hub",
     companyId: Number(COMPANY_ID),
     companyName: company.name || "United Roads Freight",
     game: "ATS and ETS2",
-    activeDrivers: Number(company.members_count ?? allTime.members ?? 0),
-    atsDistance: atsDistance,
-    ets2Distance: ets2Distance,
+
+    activeDrivers: Number(
+      company.members_count ?? allTime.members ?? 0
+    ),
+
+    atsDistance,
+    ets2Distance,
     totalDistance: atsDistance + ets2Distance,
     distanceUnit: unit,
-    deliveriesCompleted: Number(monthly.total?.jobs_completed ??
-      (Number(ats.jobs_completed || 0) + Number(ets2.jobs_completed || 0))),
-    monthlyJobsATS: Number(ats.jobs_completed || 0),
-    monthlyJobsETS2: Number(ets2.jobs_completed || 0),
+
+    monthlyJobsATS: atsJobs,
+    monthlyJobsETS2: ets2Jobs,
+    deliveriesCompleted: atsJobs + ets2Jobs,
+
     allTimeJobs: Number(allTime.jobs || 0),
     vehicles: Number(allTime.vehicles || 0),
     garages: Number(allTime.garages || 0),
+
     updatedAt: admin.firestore.FieldValue.serverTimestamp()
   };
 
-  await db.doc("publicCompanyStats/trucky").set(publicStats, { merge: true });
-  console.log("Published Trucky company statistics to Firestore.");
-  console.log(JSON.stringify({ drivers: publicStats.activeDrivers, unit, atsDistance, ets2Distance, deliveriesCompleted: publicStats.deliveriesCompleted }));
+  await db.doc("publicCompanyStats/trucky").set(
+    publicStats,
+    { merge: true }
+  );
+
+  console.log("Successfully published Trucky statistics!");
+  console.log(JSON.stringify({
+    drivers: publicStats.activeDrivers,
+    atsDistance,
+    ets2Distance,
+    unit,
+    atsJobs,
+    ets2Jobs,
+    deliveriesCompleted: publicStats.deliveriesCompleted
+  }));
 }
 
 main().catch(error => {
-  console.error("ERROR MESSAGE:", error.message);
-  console.error("ERROR CODE:", error.code);
-  console.error("ERROR DETAILS:", error.details || "None");
-  console.error("ERROR STACK:", error.stack);
+  console.error("SYNC ERROR:", error.message);
+  console.error(error.stack);
   process.exitCode = 1;
 });
