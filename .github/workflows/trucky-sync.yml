@@ -29,4 +29,4 @@ jobs:
         env:
           TRUCKY_API_TOKEN: ${{ secrets.TRUCKY_API_TOKEN }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: node scripts/sync-trucky-stats.js
+        run: node sync-trucky-stats.js
