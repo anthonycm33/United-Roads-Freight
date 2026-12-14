@@ -13,6 +13,27 @@ main{width:min(1120px,92%);margin:48px auto;flex:1;display:grid;grid-template-co
 .panel{background:linear-gradient(145deg,#14243a,#0d1929);border:1px solid #2d4a6b;border-radius:14px;padding:30px;box-shadow:0 22px 65px rgba(0,0,0,.35)}.panel h2{margin:0 0 5px;font-size:27px}.muted{color:var(--muted);font-size:13px;margin-top:0}label{display:block;font-size:13px;font-weight:700;margin:17px 0 7px}input{width:100%;padding:14px;border-radius:7px;border:1px solid #435873;background:#081321;color:#fff;font-size:15px}input:focus{outline:2px solid #3989e6;border-color:#3989e6}button{width:100%;border:1px solid #3989e6;background:var(--blue);color:white;padding:14px;border-radius:7px;font-weight:800;font-size:14px;cursor:pointer;margin-top:20px}button:hover{background:#267bd4}button:disabled{opacity:.6;cursor:wait}.secondary{background:transparent;border-color:#496887;margin-top:10px}.status{min-height:24px;font-size:13px;color:#b8d8ff;margin-top:14px}.signed{display:none}.signed.show{display:block}.login.hide{display:none}.welcome{padding:18px;border-radius:9px;background:#0b1a2b;border:1px solid var(--line);margin:18px 0}.foot{text-align:center;color:#8798ad;font-size:12px;padding:22px;border-top:1px solid var(--line)}
 @media(max-width:800px){main{grid-template-columns:1fr;margin:30px auto}.intro{text-align:center}.intro p{margin-left:auto;margin-right:auto}.features{text-align:left}.panel{padding:23px}.top{min-height:72px}.logo{width:175px;height:62px}}
 @media(max-width:420px){.features{grid-template-columns:1fr}}
+
+/* Authenticated driver dashboard */
+body.authenticated main{grid-template-columns:1fr;align-items:start;margin:30px auto}
+body.authenticated .intro{display:none}
+body.authenticated .panel{width:100%;padding:26px}
+.dashboard-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap}
+.dashboard-nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}
+.dashboard-nav button{width:auto;margin:0;padding:10px 15px;background:#0b1a2b;border-color:#34516f}
+.dashboard-nav button.active{background:#1764b4;border-color:#3989e6}
+.dash-section{display:none}.dash-section.active{display:block}
+.dash-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}
+.dash-card{background:#0b1a2b;border:1px solid var(--line);border-radius:10px;padding:17px;min-width:0}
+.dash-card h3{font-size:15px;margin:0 0 9px}.dash-card p{color:var(--muted);font-size:13px;margin:4px 0}
+.profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.profile-field{background:#0b1a2b;border:1px solid var(--line);border-radius:8px;padding:12px}
+.profile-field small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:1px}
+.profile-field strong{display:block;margin-top:4px;overflow-wrap:anywhere}
+.empty-state{padding:24px;text-align:center;background:#0b1a2b;border:1px dashed #34516f;border-radius:10px;color:var(--muted)}
+.dash-section h3{margin:18px 0 10px}
+@media(max-width:650px){.dash-grid{grid-template-columns:1fr}.profile-grid{grid-template-columns:1fr}.dashboard-head{display:block}}
+
 </style>
 </head>
 <body>
@@ -26,7 +47,48 @@ main{width:min(1120px,92%);margin:48px auto;flex:1;display:grid;grid-template-co
 <form id="login-form"><label for="email">Email address</label><input id="email" type="email" autocomplete="username" placeholder="driver@example.com" required><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required><button id="signin" type="submit">SIGN IN TO DRIVER HUB</button></form>
 <button id="reset" class="secondary" type="button">Forgot password?</button><div id="login-status" class="status" role="status" aria-live="polite"></div>
 </div>
-<div id="signed-view" class="signed"><div class="eyebrow">Authentication successful</div><h2>You're signed in.</h2><div class="welcome"><strong id="signed-email"></strong><p class="muted">Your account has authenticated. The personalized driver dashboard and driver-record permissions are the next development stage.</p></div><button id="signout" class="secondary" type="button">SIGN OUT</button><div id="signed-status" class="status" role="status" aria-live="polite"></div></div>
+
+<div id="signed-view" class="signed">
+  <div class="dashboard-head">
+    <div><div class="eyebrow">United Roads Freight · Member portal</div><h2>Driver Dashboard</h2><p class="muted">Welcome back, <strong id="signed-email">URF Driver</strong>. Your member information and company resources are here.</p></div>
+    <button id="signout" class="secondary" type="button" style="width:auto;margin-top:0">SIGN OUT</button>
+  </div>
+  <nav class="dashboard-nav" aria-label="Driver Hub sections">
+    <button type="button" class="active" data-view="overview">Overview</button>
+    <button type="button" data-view="profile">My Profile</button>
+    <button type="button" data-view="training">Training</button>
+    <button type="button" data-view="convoys">Convoys & Events</button>
+    <button type="button" data-view="requests">Requests</button>
+    <button type="button" data-view="announcements">Announcements</button>
+  </nav>
+  <section id="view-overview" class="dash-section active">
+    <div class="eyebrow">Member overview</div><h2>Welcome to your Driver Hub</h2>
+    <div class="dash-grid">
+      <article class="dash-card"><h3>🚛 Driver Profile</h3><p id="overview-rank">Rank: Awaiting profile</p><p id="overview-status">Status: Awaiting profile</p></article>
+      <article class="dash-card"><h3>🎓 Training</h3><p>Mandatory driver training</p><p id="overview-training">Training details will appear when assigned.</p></article>
+      <article class="dash-card"><h3>📅 Convoys & Events</h3><p>Company events and convoy information.</p><p>Event listings are not connected yet.</p></article>
+    </div>
+    <div class="dash-card"><h3>📢 Company Information</h3><p>Check the Announcements section for company news. If a section has no records yet, it will say so rather than showing sample information.</p></div>
+  </section>
+  <section id="view-profile" class="dash-section">
+    <div class="eyebrow">Personal information</div><h2>My Driver Profile</h2>
+    <div class="profile-grid">
+      <div class="profile-field"><small>Driver name</small><strong id="profile-name">Not linked</strong></div>
+      <div class="profile-field"><small>Company rank</small><strong id="profile-rank">Not assigned</strong></div>
+      <div class="profile-field"><small>Driver ID</small><strong id="profile-id">Not assigned</strong></div>
+      <div class="profile-field"><small>Department</small><strong id="profile-department">Not assigned</strong></div>
+      <div class="profile-field"><small>Driver status</small><strong id="profile-status">Not available</strong></div>
+      <div class="profile-field"><small>Assigned truck</small><strong id="profile-truck">Not recorded</strong></div>
+      <div class="profile-field"><small>Account email</small><strong id="profile-email">—</strong></div>
+    </div>
+    <p class="muted">Profile information is read from your linked URF driver record. Contact your department manager or HR if anything needs correcting.</p>
+  </section>
+  <section id="view-training" class="dash-section"><div class="eyebrow">Driver development</div><h2>Training Progress</h2><div class="empty-state">Your training record will appear here once it is connected to your driver profile.</div></section>
+  <section id="view-convoys" class="dash-section"><div class="eyebrow">Company calendar</div><h2>Convoys & Events</h2><div class="empty-state">There are no convoy or event records connected to the Driver Hub yet.</div></section>
+  <section id="view-requests" class="dash-section"><div class="eyebrow">Member services</div><h2>Requests</h2><div class="empty-state">Request submissions are not enabled yet. Please contact your department manager or HR for assistance.</div></section>
+  <section id="view-announcements" class="dash-section"><div class="eyebrow">Company news</div><h2>Announcements</h2><div class="empty-state">Company announcements will appear here when the announcements feed is connected.</div></section>
+  <div id="signed-status" class="status" role="status" aria-live="polite"></div>
+</div>
 </section>
 </main>
 <footer class="foot">United Roads Freight · United in Strength. Driven by Reliability. Delivered with Excellence.</footer>
@@ -88,30 +150,59 @@ document.getElementById('reset').addEventListener('click', async () => {
   catch (error) { setStatus('Unable to send the reset email. Check the address and Firebase email settings.'); }
 });
 
+const signedStatus = document.getElementById("signed-status");
+const showValue = (id, value, fallback) => {
+  const node = document.getElementById(id);
+  if (node) node.textContent = value == null || String(value).trim() === "" ? fallback : String(value);
+};
+document.querySelectorAll(".dashboard-nav [data-view]").forEach(button => {
+  button.addEventListener("click", () => {
+    const target = button.dataset.view;
+    document.querySelectorAll(".dashboard-nav [data-view]").forEach(item => item.classList.toggle("active", item === button));
+    document.querySelectorAll(".dash-section").forEach(section => section.classList.toggle("active", section.id === "view-" + target));
+  });
+});
+document.getElementById("signout").addEventListener("click", async () => {
+  signedStatus.textContent = "Signing out…";
+  try { await signOut(auth); document.body.classList.remove("authenticated"); }
+  catch (error) { signedStatus.textContent = "Unable to sign out. Please try again."; }
+});
 onAuthStateChanged(auth, async (user) => {
-    if (!user) return;
-
-    try {
-        const driversQuery = query(
-            collection(db, "drivers"),
-            where("authUid", "==", user.uid)
-        );
-
-        const driverSnap = await getDocs(driversQuery);
-
-        if (!driverSnap.empty) {
-            const driver = driverSnap.docs[0].data();
-
-            document.getElementById("signed-email").textContent =
-                driver.name || user.email;
-
-        } else {
-            console.log("Driver profile not found yet.");
-        }
-
-    } catch (error) {
-        console.error("Driver profile error:", error);
+  document.body.classList.toggle("authenticated", !!user);
+  if (!user) return;
+  showValue("profile-email", user.email, "Not available");
+  try {
+    const driversQuery = query(collection(db, "drivers"), where("authUid", "==", user.uid));
+    const driverSnap = await getDocs(driversQuery);
+    if (driverSnap.empty) {
+      showValue("signed-email", user.displayName || user.email, "URF Driver");
+      signedStatus.textContent = "Your sign-in is successful, but no driver profile is linked to this account yet. Please contact HR.";
+      return;
     }
+    const driver = driverSnap.docs[0].data();
+    const name = driver.name || driver.displayName || user.displayName || user.email;
+    const rank = driver.rank || driver.position || driver.role;
+    const driverId = driver.driverId || driver.employeeId || driver.id;
+    const department = driver.department || driver.division;
+    const statusValue = driver.status || driver.driverStatus;
+    const truck = driver.truck || driver.assignedTruck || driver.vehicle;
+    showValue("signed-email", name, "URF Driver");
+    showValue("profile-name", name, "Not linked");
+    showValue("profile-rank", rank, "Not assigned");
+    showValue("profile-id", driverId, "Not assigned");
+    showValue("profile-department", department, "Not assigned");
+    showValue("profile-status", statusValue, "Not available");
+    showValue("profile-truck", truck, "Not recorded");
+    showValue("overview-rank", "Rank: " + (rank || "Not assigned"), "");
+    showValue("overview-status", "Status: " + (statusValue || "Not available"), "");
+    if (driver.trainingStatus || driver.trainingProgress) {
+      showValue("overview-training", driver.trainingStatus || driver.trainingProgress, "Not assigned");
+    }
+    signedStatus.textContent = "";
+  } catch (error) {
+    console.error("Driver profile error:", error);
+    signedStatus.textContent = "Your account is signed in, but your driver record could not be loaded. Check Firestore access or contact an administrator.";
+  }
 });
 </script>
 </body></html>
