@@ -74,14 +74,25 @@ body.authenticated .panel{width:100%;padding:26px}
     <div class="eyebrow">Personal information</div><h2>My Driver Profile</h2>
     <div class="profile-grid">
       <div class="profile-field"><small>Driver name</small><strong id="profile-name">Not linked</strong></div>
-      <div class="profile-field"><small>Company rank</small><strong id="profile-rank">Not assigned</strong></div>
-      <div class="profile-field"><small>Driver ID</small><strong id="profile-id">Not assigned</strong></div>
+      <div class="profile-field"><small>Company rank · HR managed</small><strong id="profile-rank">Not assigned</strong></div>
       <div class="profile-field"><small>Department</small><strong id="profile-department">Not assigned</strong></div>
+      <div class="profile-field"><small>Department role · HR managed</small><strong id="profile-department-role">Not assigned</strong></div>
+      <div class="profile-field"><small>Driver ID</small><strong id="profile-id">Not assigned</strong></div>
       <div class="profile-field"><small>Driver status</small><strong id="profile-status">Not available</strong></div>
-      <div class="profile-field"><small>Assigned truck</small><strong id="profile-truck">Not recorded</strong></div>
+      <div class="profile-field"><small>Assigned truck · HR managed</small><strong id="profile-truck">Not recorded</strong></div>
       <div class="profile-field"><small>Account email</small><strong id="profile-email">—</strong></div>
     </div>
-    <p class="muted">Profile information is read from your linked URF driver record. Contact your department manager or HR if anything needs correcting.</p>
+    <h3>Edit My Personal Details</h3>
+    <form id="member-profile-form" class="profile-grid">
+      <label class="profile-field">Display name<input id="edit-name" type="text" maxlength="80" autocomplete="name" required></label>
+      <label class="profile-field">Phone / contact number<input id="edit-phone" type="tel" maxlength="30" autocomplete="tel"></label>
+      <label class="profile-field">Discord username<input id="edit-discord" type="text" maxlength="50" placeholder="Your Discord username"></label>
+      <label class="profile-field">Location<input id="edit-location" type="text" maxlength="80" placeholder="City, State"></label>
+      <label class="profile-field">Preferred truck<input id="edit-preferred-truck" type="text" maxlength="100" placeholder="Your preferred truck"></label>
+      <label class="profile-field" style="grid-column:1/-1">About me<textarea id="edit-bio" rows="3" maxlength="500" placeholder="Tell the team a little about yourself"></textarea></label>
+      <div style="grid-column:1/-1"><button id="save-profile" type="submit">SAVE MY DETAILS</button><p id="profile-save-status" class="status" role="status" aria-live="polite"></p></div>
+    </form>
+    <p class="muted">You can edit your personal details. HR controls your department role, company rank, and assigned truck.</p>
   </section>
   <section id="view-training" class="dash-section"><div class="eyebrow">Driver development</div><h2>Training Progress</h2><div class="empty-state">Your training record will appear here once it is connected to your driver profile.</div></section>
   <section id="view-convoys" class="dash-section"><div class="eyebrow">Company calendar</div><h2>Convoys & Events</h2><div class="empty-state">There are no convoy or event records connected to the Driver Hub yet.</div></section>
@@ -110,7 +121,8 @@ import {
   collection,
   query,
   where,
-  getDocs
+  getDocs,
+  updateDoc
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyA3KQV_l4SH5T2CNx5CA-P4HEo7GFa4sx4",
@@ -151,6 +163,8 @@ document.getElementById('reset').addEventListener('click', async () => {
 });
 
 const signedStatus = document.getElementById("signed-status");
+let currentDriverRef = null;
+let currentDriverData = null;
 const showValue = (id, value, fallback) => {
   const node = document.getElementById(id);
   if (node) node.textContent = value == null || String(value).trim() === "" ? fallback : String(value);
@@ -167,6 +181,44 @@ document.getElementById("signout").addEventListener("click", async () => {
   try { await signOut(auth); document.body.classList.remove("authenticated"); }
   catch (error) { signedStatus.textContent = "Unable to sign out. Please try again."; }
 });
+
+document.getElementById("member-profile-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const saveButton = document.getElementById("save-profile");
+  const saveStatus = document.getElementById("profile-save-status");
+  if (!currentDriverRef || !currentDriverData) {
+    saveStatus.textContent = "Your driver profile is not linked yet. Please contact HR.";
+    return;
+  }
+  const name = document.getElementById("edit-name").value.trim();
+  if (!name) { saveStatus.textContent = "Please enter your display name."; return; }
+  const updates = {
+    name,
+    phone: document.getElementById("edit-phone").value.trim(),
+    discord: document.getElementById("edit-discord").value.trim(),
+    location: document.getElementById("edit-location").value.trim(),
+    preferredTruck: document.getElementById("edit-preferred-truck").value.trim(),
+    bio: document.getElementById("edit-bio").value.trim(),
+    profileUpdatedAt: new Date().toISOString()
+  };
+  saveButton.disabled = true;
+  saveButton.textContent = "SAVING…";
+  saveStatus.textContent = "";
+  try {
+    await updateDoc(currentDriverRef, updates);
+    currentDriverData = {...currentDriverData, ...updates};
+    showValue("signed-email", name, "URF Driver");
+    showValue("profile-name", name, "Not linked");
+    saveStatus.textContent = "Your personal details have been saved.";
+  } catch (error) {
+    console.error("Profile save error:", error);
+    saveStatus.textContent = "Unable to save your details. Firestore security rules may need to allow members to update only their own permitted profile fields.";
+  } finally {
+    saveButton.disabled = false;
+    saveButton.textContent = "SAVE MY DETAILS";
+  }
+});
+
 onAuthStateChanged(auth, async (user) => {
   document.body.classList.toggle("authenticated", !!user);
   if (!user) return;
@@ -179,11 +231,14 @@ onAuthStateChanged(auth, async (user) => {
       signedStatus.textContent = "Your sign-in is successful, but no driver profile is linked to this account yet. Please contact HR.";
       return;
     }
+    currentDriverRef = driverSnap.docs[0].ref;
     const driver = driverSnap.docs[0].data();
+    currentDriverData = driver;
     const name = driver.name || driver.displayName || user.displayName || user.email;
     const rank = driver.rank || driver.position || driver.role;
     const driverId = driver.driverId || driver.employeeId || driver.id;
     const department = driver.department || driver.division;
+    const departmentRole = driver.departmentRole || driver.departmentTitle || driver.teamRole;
     const statusValue = driver.status || driver.driverStatus;
     const truck = driver.truck || driver.assignedTruck || driver.vehicle;
     showValue("signed-email", name, "URF Driver");
@@ -191,7 +246,14 @@ onAuthStateChanged(auth, async (user) => {
     showValue("profile-rank", rank, "Not assigned");
     showValue("profile-id", driverId, "Not assigned");
     showValue("profile-department", department, "Not assigned");
+    showValue("profile-department-role", departmentRole, "Not assigned");
     showValue("profile-status", statusValue, "Not available");
+    document.getElementById("edit-name").value = driver.name || driver.displayName || user.displayName || "";
+    document.getElementById("edit-phone").value = driver.phone || driver.phoneNumber || "";
+    document.getElementById("edit-discord").value = driver.discord || driver.discordUsername || "";
+    document.getElementById("edit-location").value = driver.location || "";
+    document.getElementById("edit-preferred-truck").value = driver.preferredTruck || "";
+    document.getElementById("edit-bio").value = driver.bio || "";
     showValue("profile-truck", truck, "Not recorded");
     showValue("overview-rank", "Rank: " + (rank || "Not assigned"), "");
     showValue("overview-status", "Status: " + (statusValue || "Not available"), "");
