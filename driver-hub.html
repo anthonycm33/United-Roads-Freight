@@ -87,24 +87,22 @@ document.getElementById('reset').addEventListener('click', async () => {
   try { await sendPasswordResetEmail(auth, address); setStatus('If an account exists for that email, a password reset message has been sent.'); }
   catch (error) { setStatus('Unable to send the reset email. Check the address and Firebase email settings.'); }
 });
-document.getElementById('signout').addEventListener('click', async () => {
-  try { await signOut(auth); } catch (error) { document.getElementById('signed-status').textContent = 'Could not sign out. Please try again.'; }
-});// UNITED ROADS FREIGHT - DRIVER PROFILE
 
 onAuthStateChanged(auth, async (user) => {
     if (!user) return;
 
     try {
         const driversQuery = query(
-  collection(db, "drivers"),
-  where("authUid", "==", user.uid)
-);
-const driverSnap = await getDocs(driversQuery);
+            collection(db, "drivers"),
+            where("authUid", "==", user.uid)
+        );
+
+        const driverSnap = await getDocs(driversQuery);
 
         if (!driverSnap.empty) {
-            const driver = driverSnap.data();
+            const driver = driverSnap.docs[0].data();
 
-            document.getElementById('signed-email').textContent =
+            document.getElementById("signed-email").textContent =
                 driver.name || user.email;
 
         } else {
@@ -114,5 +112,6 @@ const driverSnap = await getDocs(driversQuery);
     } catch (error) {
         console.error("Driver profile error:", error);
     }
+});
 </script>
 </body></html>
