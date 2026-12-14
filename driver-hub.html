@@ -32,7 +32,24 @@ main{width:min(1120px,92%);margin:48px auto;flex:1;display:grid;grid-template-co
 <footer class="foot">United Roads Freight · United in Strength. Driven by Reliability. Delivered with Excellence.</footer>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+import {
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signOut
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  collection,
+  query,
+  where,
+  getDocs
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyA3KQV_l4SH5T2CNx5CA-P4HEo7GFa4sx4",
   authDomain: "united-roads-freight.firebaseapp.com",
@@ -42,7 +59,9 @@ const firebaseConfig = {
   appId: "1:789022265142:web:024f0e61fc9a4ae34bed97",
   measurementId: "G-V8ZYY4JN4V"
 };
-const auth = getAuth(initializeApp(firebaseConfig));
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
 const form = document.getElementById('login-form');
 const email = document.getElementById('email');
 const password = document.getElementById('password');
@@ -70,6 +89,27 @@ document.getElementById('reset').addEventListener('click', async () => {
 });
 document.getElementById('signout').addEventListener('click', async () => {
   try { await signOut(auth); } catch (error) { document.getElementById('signed-status').textContent = 'Could not sign out. Please try again.'; }
-});
+});// UNITED ROADS FREIGHT - DRIVER PROFILE
+
+onAuthStateChanged(auth, async (user) => {
+    if (!user) return;
+
+    try {
+        const driverRef = doc(db, "drivers", user.uid);
+        const driverSnap = await getDoc(driverRef);
+
+        if (driverSnap.exists()) {
+            const driver = driverSnap.data();
+
+            document.getElementById('signed-email').textContent =
+                driver.name || user.email;
+
+        } else {
+            console.log("Driver profile not found yet.");
+        }
+
+    } catch (error) {
+        console.error("Driver profile error:", error);
+    }
 </script>
 </body></html>
