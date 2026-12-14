@@ -95,10 +95,13 @@ onAuthStateChanged(auth, async (user) => {
     if (!user) return;
 
     try {
-        const driverRef = doc(db, "drivers", user.uid);
-        const driverSnap = await getDoc(driverRef);
+        const driversQuery = query(
+  collection(db, "drivers"),
+  where("authUid", "==", user.uid)
+);
+const driverSnap = await getDocs(driversQuery);
 
-        if (driverSnap.exists()) {
+        if (!driverSnap.empty) {
             const driver = driverSnap.data();
 
             document.getElementById('signed-email').textContent =
