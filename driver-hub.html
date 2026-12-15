@@ -31,7 +31,7 @@ body.authenticated .panel{width:100%;padding:26px}
 .profile-field small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:1px}
 .profile-field strong{display:block;margin-top:4px;overflow-wrap:anywhere}
 .empty-state{padding:24px;text-align:center;background:#0b1a2b;border:1px dashed #34516f;border-radius:10px;color:var(--muted)}
-.dash-section h3{margin:18px 0 10px}
+.dash-section h3{margin:18px 0 10px}.training-records{display:grid;gap:14px}.training-record{background:#0b1a2b;border:1px solid var(--line);border-radius:10px;padding:18px}.training-record label{margin-top:10px}.training-record textarea,select{width:100%;padding:12px;border-radius:7px;border:1px solid #435873;background:#081321;color:#fff;font:inherit}.training-record button{margin-top:12px}.progress-track{height:9px;background:#25364b;border-radius:20px;overflow:hidden;margin:8px 0}.progress-fill{height:100%;background:#3989e6;border-radius:20px}.training-records .muted{margin-bottom:8px}
 @media(max-width:650px){.dash-grid{grid-template-columns:1fr}.profile-grid{grid-template-columns:1fr}.dashboard-head{display:block}}
 
 </style>
@@ -94,7 +94,28 @@ body.authenticated .panel{width:100%;padding:26px}
     </form>
     <p class="muted">You can edit your personal details. HR controls your department role, company rank, and assigned truck.</p>
   </section>
-  <section id="view-training" class="dash-section"><div class="eyebrow">Driver development</div><h2>Training Progress</h2><div class="empty-state">Your training record will appear here once it is connected to your driver profile.</div></section>
+  <section id="view-training" class="dash-section">
+    <div class="eyebrow">Driver development</div><h2>Training Center</h2>
+    <p class="muted">Mandatory driver training · One-week program</p>
+    <div id="training-summary" class="dash-grid">
+      <article class="dash-card"><h3>My Status</h3><p id="training-status">Loading training…</p></article>
+      <article class="dash-card"><h3>Progress</h3><p id="training-progress">—</p></article>
+      <article class="dash-card"><h3>Assigned Trainer</h3><p id="training-trainer">—</p></article>
+    </div>
+    <div id="training-records" class="training-records"><div class="empty-state">Loading your training records…</div></div>
+    <div id="training-admin" class="dash-card" style="display:none;margin-top:20px">
+      <h3>Assign Training (HR / Executive)</h3>
+      <p class="muted">Create a training record and assign the trainer. Trainers can then update progress on records assigned to them.</p>
+      <form id="training-create-form">
+        <label for="training-driver">Driver</label><select id="training-driver" required><option value="">Choose a driver</option></select>
+        <label for="training-trainer-uid">Assigned trainer Firebase UID</label><input id="training-trainer-uid" type="text" required placeholder="Paste the trainer's Firebase Auth UID">
+        <label for="training-trainer-name">Trainer display name</label><input id="training-trainer-name" type="text" required placeholder="Trainer name">
+        <label for="training-start-date">Start date</label><input id="training-start-date" type="date" required>
+        <button id="training-create-button" type="submit">CREATE TRAINING RECORD</button>
+        <p id="training-create-status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
   <section id="view-convoys" class="dash-section"><div class="eyebrow">Company calendar</div><h2>Convoys & Events</h2><div class="empty-state">There are no convoy or event records connected to the Driver Hub yet.</div></section>
   <section id="view-requests" class="dash-section"><div class="eyebrow">Member services</div><h2>Requests</h2><div class="empty-state">Request submissions are not enabled yet. Please contact your department manager or HR for assistance.</div></section>
   <section id="view-announcements" class="dash-section"><div class="eyebrow">Company news</div><h2>Announcements</h2><div class="empty-state">Company announcements will appear here when the announcements feed is connected.</div></section>
@@ -122,7 +143,8 @@ import {
   query,
   where,
   getDocs,
-  updateDoc
+  updateDoc,
+  addDoc
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyA3KQV_l4SH5T2CNx5CA-P4HEo7GFa4sx4",
@@ -165,6 +187,125 @@ document.getElementById('reset').addEventListener('click', async () => {
 const signedStatus = document.getElementById("signed-status");
 let currentDriverRef = null;
 let currentDriverData = null;
+let currentUser = null;
+let currentLeadership = null;
+let trainingIsExecutive = false;
+let trainingIsHR = false;
+let trainingIsTrainer = false;
+
+const trainingStatusText = value => {
+  const labels = { not_started: "Not Started", in_progress: "In Progress", completed: "Completed", passed: "Passed", failed: "Needs Retraining" };
+  return labels[value] || value || "Not Started";
+};
+const safeText = value => value == null || value === "" ? "—" : String(value);
+function makeTrainingCard(record, recordId, canEdit) {
+  const card = document.createElement("article");
+  card.className = "training-record";
+  const heading = document.createElement("h3");
+  heading.textContent = record.driverName || "Driver Training Record";
+  card.appendChild(heading);
+  const meta = document.createElement("p");
+  meta.className = "muted";
+  meta.textContent = "Status: " + trainingStatusText(record.status) + " · Started: " + safeText(record.startDate);
+  card.appendChild(meta);
+  const progressText = document.createElement("p");
+  const progress = Math.max(0, Math.min(100, Number(record.progress) || 0));
+  progressText.textContent = "Progress: " + progress + "%";
+  card.appendChild(progressText);
+  const track = document.createElement("div"); track.className = "progress-track";
+  const fill = document.createElement("div"); fill.className = "progress-fill"; fill.style.width = progress + "%";
+  track.appendChild(fill); card.appendChild(track);
+  const trainer = document.createElement("p"); trainer.textContent = "Trainer: " + safeText(record.trainerName); card.appendChild(trainer);
+  const notes = document.createElement("p"); notes.textContent = "Trainer notes: " + safeText(record.notes); card.appendChild(notes);
+  if (record.completionDate) { const done = document.createElement("p"); done.textContent = "Completion date: " + record.completionDate; card.appendChild(done); }
+  if (canEdit) {
+    const form = document.createElement("form");
+    form.className = "training-edit-form";
+    const statusLabel = document.createElement("label"); statusLabel.textContent = "Training status";
+    const statusSelect = document.createElement("select");
+    [["not_started","Not Started"],["in_progress","In Progress"],["completed","Completed"],["passed","Passed"],["failed","Needs Retraining"]].forEach(([v,t]) => { const o=document.createElement("option");o.value=v;o.textContent=t;statusSelect.appendChild(o); });
+    statusSelect.value = record.status || "not_started";
+    statusLabel.appendChild(statusSelect); form.appendChild(statusLabel);
+    const progressLabel = document.createElement("label"); progressLabel.textContent = "Progress (0–100)";
+    const progressInput = document.createElement("input"); progressInput.type="number";progressInput.min="0";progressInput.max="100";progressInput.value=progress;progressLabel.appendChild(progressInput);form.appendChild(progressLabel);
+    const notesLabel = document.createElement("label"); notesLabel.textContent = "Training notes";
+    const notesInput = document.createElement("textarea");notesInput.rows=3;notesInput.maxLength=2000;notesInput.value=record.notes||"";notesLabel.appendChild(notesInput);form.appendChild(notesLabel);
+    const dates = document.createElement("div"); dates.className="profile-grid";
+    const startLabel=document.createElement("label");startLabel.textContent="Start date";const startInput=document.createElement("input");startInput.type="date";startInput.value=record.startDate||"";startLabel.appendChild(startInput);
+    const endLabel=document.createElement("label");endLabel.textContent="Completion date";const endInput=document.createElement("input");endInput.type="date";endInput.value=record.completionDate||"";endLabel.appendChild(endInput);
+    dates.append(startLabel,endLabel);form.appendChild(dates);
+    const save=document.createElement("button");save.type="submit";save.textContent="SAVE TRAINING UPDATE";form.appendChild(save);
+    const message=document.createElement("p");message.className="status";form.appendChild(message);
+    form.addEventListener("submit",async event=>{event.preventDefault();save.disabled=true;save.textContent="SAVING…";message.textContent="";
+      const pct=Math.max(0,Math.min(100,Number(progressInput.value)||0));
+      const updates={status:statusSelect.value,progress:pct,notes:notesInput.value.trim(),startDate:startInput.value,completionDate:endInput.value,lastUpdated:new Date().toISOString()};
+      try{await updateDoc(doc(db,"trainingRecords",recordId),updates);message.textContent="Training record updated.";await loadTraining();}
+      catch(error){console.error(error);message.textContent="Could not save. Check that this trainer is assigned to this record and has the trainer role in leadership.";}
+      finally{save.disabled=false;save.textContent="SAVE TRAINING UPDATE";}
+    });
+    card.appendChild(form);
+  }
+  return card;
+}
+async function loadTraining() {
+  const list=document.getElementById("training-records");
+  const summaryStatus=document.getElementById("training-status");
+  const summaryProgress=document.getElementById("training-progress");
+  const summaryTrainer=document.getElementById("training-trainer");
+  list.replaceChildren();
+  try {
+    let snap;
+    if(trainingIsExecutive||trainingIsHR) snap=await getDocs(collection(db,"trainingRecords"));
+    else if(trainingIsTrainer) snap=await getDocs(query(collection(db,"trainingRecords"),where("trainerUid","==",currentUser.uid)));
+    else snap=await getDocs(query(collection(db,"trainingRecords"),where("driverUid","==",currentUser.uid)));
+    const records=snap.docs.map(d=>({id:d.id,data:d.data()}));
+    if(!records.length){list.innerHTML='<div class="empty-state">No training records have been assigned yet. Contact HR if you believe this is an error.</div>';summaryStatus.textContent="Not Assigned";summaryProgress.textContent="0%";summaryTrainer.textContent="Not assigned";return;}
+    const own=records.find(x=>x.data.driverUid===currentUser.uid)?.data||records[0].data;
+    summaryStatus.textContent=trainingStatusText(own.status);
+    summaryProgress.textContent=(Number(own.progress)||0)+"%";
+    summaryTrainer.textContent=safeText(own.trainerName);
+    records.forEach(({id,data})=>list.appendChild(makeTrainingCard(data,id,trainingIsExecutive||trainingIsHR||(trainingIsTrainer&&data.trainerUid===currentUser.uid))));
+  } catch(error){console.error("Training load error:",error);list.innerHTML='<div class="empty-state">Training records could not be loaded. Check Firestore permissions and assigned trainer details.</div>';summaryStatus.textContent="Unavailable";}
+}
+async function setupTraining(user) {
+  currentUser=user;
+  try {
+    const leadershipSnap=await getDoc(doc(db,"leadership",user.uid));
+    currentLeadership=leadershipSnap.exists()?leadershipSnap.data():null;
+    const role=currentLeadership?.role||"";
+    trainingIsExecutive=["admin","coo"].includes(role);
+    trainingIsHR=["hr","chro","director_operations","operations_manager"].includes(role);
+    trainingIsTrainer=role==="trainer"&&currentLeadership?.department==="Training";
+    const adminPanel=document.getElementById("training-admin");
+    if(trainingIsExecutive||trainingIsHR){
+      adminPanel.style.display="block";
+      const drivers=await getDocs(collection(db,"drivers"));
+      const select=document.getElementById("training-driver");
+      drivers.forEach(d=>{const data=d.data();const option=document.createElement("option");option.value=data.authUid||"";option.textContent=(data.name||data.displayName||"Unnamed Driver")+" · "+(data.authUid||d.id);option.dataset.name=data.name||data.displayName||"Driver";if(option.value)select.appendChild(option);});
+    }
+    await loadTraining();
+  } catch(error){console.error("Training setup error:",error);document.getElementById("training-records").innerHTML='<div class="empty-state">Unable to initialize training access. Please contact an administrator.</div>';}
+}
+document.getElementById("training-create-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const button=document.getElementById("training-create-button"),message=document.getElementById("training-create-status");
+  const driverSelect=document.getElementById("training-driver"),driverUid=driverSelect.value;
+  if(!driverUid){message.textContent="Choose a driver first.";return;}
+  button.disabled=true;button.textContent="CREATING…";message.textContent="";
+  try{
+    await addDoc(collection(db,"trainingRecords"),{
+      driverUid,driverName:driverSelect.selectedOptions[0].dataset.name||driverSelect.selectedOptions[0].textContent,
+      trainerUid:document.getElementById("training-trainer-uid").value.trim(),
+      trainerName:document.getElementById("training-trainer-name").value.trim(),
+      status:"not_started",progress:0,notes:"",
+      startDate:document.getElementById("training-start-date").value,
+      completionDate:"",lastUpdated:new Date().toISOString()
+    });
+    message.textContent="Training record created and trainer assigned.";event.target.reset();await loadTraining();
+  }catch(error){console.error(error);message.textContent="Could not create the record. Confirm you have HR or executive permissions.";}
+  finally{button.disabled=false;button.textContent="CREATE TRAINING RECORD";}
+});
+
 const showValue = (id, value, fallback) => {
   const node = document.getElementById(id);
   if (node) node.textContent = value == null || String(value).trim() === "" ? fallback : String(value);
@@ -223,6 +364,7 @@ onAuthStateChanged(auth, async (user) => {
   document.body.classList.toggle("authenticated", !!user);
   if (!user) return;
   showValue("profile-email", user.email, "Not available");
+  setupTraining(user);
   try {
     const driversQuery = query(collection(db, "drivers"), where("authUid", "==", user.uid));
     const driverSnap = await getDocs(driversQuery);
