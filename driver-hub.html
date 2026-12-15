@@ -218,6 +218,23 @@ function makeTrainingCard(record, recordId, canEdit) {
   const trainer = document.createElement("p"); trainer.textContent = "Trainer: " + safeText(record.trainerName); card.appendChild(trainer);
   const notes = document.createElement("p"); notes.textContent = "Trainer notes: " + safeText(record.notes); card.appendChild(notes);
   if (record.completionDate) { const done = document.createElement("p"); done.textContent = "Completion date: " + record.completionDate; card.appendChild(done); }
+  if (trainingIsExecutive || trainingIsHR) {
+    const assignForm=document.createElement("form");
+    assignForm.className="training-edit-form";
+    const assignTitle=document.createElement("h3");assignTitle.textContent="Assign / Change Trainer";assignForm.appendChild(assignTitle);
+    const uidLabel=document.createElement("label");uidLabel.textContent="Trainer Firebase Auth UID";
+    const uidInput=document.createElement("input");uidInput.type="text";uidInput.required=true;uidInput.value=record.trainerUid||"";uidInput.placeholder="Paste trainer UID";uidLabel.appendChild(uidInput);assignForm.appendChild(uidLabel);
+    const nameLabel=document.createElement("label");nameLabel.textContent="Trainer display name";
+    const nameInput=document.createElement("input");nameInput.type="text";nameInput.required=true;nameInput.value=record.trainerName||"";nameInput.placeholder="Trainer name";nameLabel.appendChild(nameInput);assignForm.appendChild(nameLabel);
+    const assignButton=document.createElement("button");assignButton.type="submit";assignButton.textContent="SAVE TRAINER ASSIGNMENT";assignForm.appendChild(assignButton);
+    const assignMessage=document.createElement("p");assignMessage.className="status";assignForm.appendChild(assignMessage);
+    assignForm.addEventListener("submit",async event=>{event.preventDefault();assignButton.disabled=true;assignButton.textContent="SAVING…";assignMessage.textContent="";
+      try{await updateDoc(doc(db,"trainingRecords",recordId),{trainerUid:uidInput.value.trim(),trainerName:nameInput.value.trim(),lastUpdated:new Date().toISOString()});assignMessage.textContent="Trainer assignment saved.";await loadTraining();}
+      catch(error){console.error(error);assignMessage.textContent="Could not save trainer assignment. Check executive / HR permissions.";}
+      finally{assignButton.disabled=false;assignButton.textContent="SAVE TRAINER ASSIGNMENT";}
+    });
+    card.appendChild(assignForm);
+  }
   if (canEdit) {
     const form = document.createElement("form");
     form.className = "training-edit-form";
