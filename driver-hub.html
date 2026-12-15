@@ -45,7 +45,25 @@ body.authenticated .panel{width:100%;padding:26px}
 <section class="panel">
 <div id="login-view" class="login"><h2>Driver Sign In</h2><p class="muted">Use your United Roads Freight account credentials.</p>
 <form id="login-form"><label for="email">Email address</label><input id="email" type="email" autocomplete="username" placeholder="driver@example.com" required><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" required><button id="signin" type="submit">SIGN IN TO DRIVER HUB</button></form>
-<button id="reset" class="secondary" type="button">Forgot password?</button><div id="login-status" class="status" role="status" aria-live="polite"></div>
+<button id="reset" class="secondary" type="button">Forgot password?</button>
+<button id="show-register" class="secondary" type="button">NEW APPLICANT? CREATE AN ACCOUNT</button>
+<div id="login-status" class="status" role="status" aria-live="polite"></div>
+</div>
+<div id="register-view" class="login" style="display:none">
+<h2>URF Driver Application</h2><p class="muted">Create your login and submit your application. Your account remains pending until HR reviews it.</p>
+<form id="register-form">
+<label for="reg-name">Full name</label><input id="reg-name" maxlength="80" required>
+<label for="reg-email">Email address</label><input id="reg-email" type="email" autocomplete="email" required>
+<label for="reg-password">Create password</label><input id="reg-password" type="password" minlength="8" autocomplete="new-password" required>
+<label for="reg-discord">Discord username</label><input id="reg-discord" maxlength="60" required>
+<label for="reg-location">Location (city / state)</label><input id="reg-location" maxlength="100" required>
+<label for="reg-game">Preferred game</label><select id="reg-game" required><option value="">Choose</option><option>American Truck Simulator</option><option>Euro Truck Simulator 2</option><option>Both</option></select>
+<label for="reg-truckersmp">TruckersMP username / ID</label><input id="reg-truckersmp" maxlength="100" required>
+<label for="reg-experience">Trucking experience</label><textarea id="reg-experience" rows="3" maxlength="1500" required></textarea>
+<label><input id="reg-terms" type="checkbox" required style="width:auto"> I confirm my information is accurate and understand that my application requires HR approval.</label>
+<button id="register-submit" type="submit">CREATE ACCOUNT & SUBMIT APPLICATION</button>
+<p id="register-status" class="status" role="status" aria-live="polite"></p>
+</form><button id="back-login" class="secondary" type="button">BACK TO SIGN IN</button>
 </div>
 
 <div id="signed-view" class="signed">
@@ -131,6 +149,7 @@ import {
   getAuth,
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
   sendPasswordResetEmail,
   signOut
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
@@ -144,7 +163,8 @@ import {
   where,
   getDocs,
   updateDoc,
-  addDoc
+  addDoc,
+  serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyA3KQV_l4SH5T2CNx5CA-P4HEo7GFa4sx4",
@@ -166,6 +186,35 @@ const signin = document.getElementById('signin');
 const loginView = document.getElementById('login-view');
 const signedView = document.getElementById('signed-view');
 const setStatus = (message) => status.textContent = message;
+const registerView=document.getElementById("register-view");
+document.getElementById("show-register").addEventListener("click",()=>{loginView.style.display="none";registerView.style.display="block";setStatus("");});
+document.getElementById("back-login").addEventListener("click",()=>{registerView.style.display="none";loginView.style.display="block";document.getElementById("register-status").textContent="";});
+document.getElementById("register-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const button=document.getElementById("register-submit"),msg=document.getElementById("register-status");
+ const name=document.getElementById("reg-name").value.trim(),address=document.getElementById("reg-email").value.trim().toLowerCase(),pwd=document.getElementById("reg-password").value;
+ button.disabled=true;button.textContent="SUBMITTING…";msg.textContent="";
+ let createdUser=null;
+ try{
+  const credential=await createUserWithEmailAndPassword(auth,address,pwd);createdUser=credential.user;
+  await addDoc(collection(db,"applications"),{
+   uid:createdUser.uid,name,email:address,discord:document.getElementById("reg-discord").value.trim(),
+   location:document.getElementById("reg-location").value.trim(),game:document.getElementById("reg-game").value,
+   truckersmp:document.getElementById("reg-truckersmp").value.trim(),
+   experience:document.getElementById("reg-experience").value.trim(),
+   status:"pending",submittedAt:serverTimestamp()
+  });
+  await signOut(auth);
+  document.getElementById("register-form").reset();
+  msg.textContent="Your application has been submitted. HR will review it before Driver Hub access is enabled.";
+  registerView.style.display="none";loginView.style.display="block";setStatus("Application submitted successfully. You can sign in after HR approval.");
+ }catch(error){
+  console.error("Registration error:",error);
+  if(createdUser){try{await signOut(auth);}catch(_){}}
+  msg.textContent=error.code==="auth/email-already-in-use"?"An account already exists with this email. Try signing in or resetting your password.":"Registration could not be completed. The application security rules may not be configured yet. Please contact URF HR.";
+ }finally{button.disabled=false;button.textContent="CREATE ACCOUNT & SUBMIT APPLICATION";}
+});
+
 onAuthStateChanged(auth, user => {
   loginView.classList.toggle('hide', !!user);
   signedView.classList.toggle('show', !!user);
