@@ -39,7 +39,7 @@ jobs:
 
       - name: Install function dependencies
         working-directory: functions
-        run: npm ci
+        run: npm install
 
       - name: Deploy leadership management function
         run: firebase deploy --only functions:manageLeadership --project united-roads-freight --non-interactive
