@@ -369,8 +369,31 @@ async function loadDriverManagement() {
           input.value = value == null ? "" : String(value); input.name = field;
           label.appendChild(input); edit.appendChild(label);
         };
-        addField("Company rank", "rank", d.rank || d.position || d.role || "");
-        addField("Department", "department", d.department || d.division || "");
+        const addSelect = (labelText, field, value, choices) => {
+          const label = document.createElement("label");
+          label.className = "profile-field";
+          label.textContent = labelText;
+          const select = document.createElement("select");
+          select.name = field;
+          const current = value == null ? "" : String(value);
+          const options = ["", ...choices];
+          if (current && !options.includes(current)) options.push(current);
+          options.forEach(optionValue => {
+            const option = document.createElement("option");
+            option.value = optionValue;
+            option.textContent = optionValue || "Not assigned";
+            select.appendChild(option);
+          });
+          select.value = current;
+          label.appendChild(select); edit.appendChild(label);
+        };
+        addSelect("Company rank", "rank", d.rank || d.position || d.role || "", [
+          "New Driver", "Experienced Driver", "Veteran Driver", "Senior Driver", "Lead Driver"
+        ]);
+        addSelect("Department", "department", d.department || d.division || "", [
+          "Operations", "Training", "Human Resources", "Fleet Management",
+          "Safety & Compliance", "Recruitment", "Public Relations"
+        ]);
         addField("Department role", "departmentRole", d.departmentRole || d.departmentTitle || d.teamRole || "");
         addField("Assigned truck", "truck", d.truck || d.assignedTruck || d.vehicle || "");
         const statusLabel = document.createElement("label");
