@@ -344,11 +344,21 @@ async function loadApplications() {
           const applicationRef=doc(db,"applications",applicationDoc.id);
           if(decision==="approved"){
             const driverRef=doc(collection(db,"drivers"));
+            const trainingRef=doc(collection(db,"trainingRecords"));
+            const startDate=new Date().toISOString().slice(0,10);
             batch.set(driverRef,{
               authUid:data.uid,name:data.name,email:data.email,discord:data.discord||"",
               location:data.location||"",game:data.game||"",truckersmp:data.truckersmp||"",
               experience:data.experience||"",rank:"New Driver",status:"Active",
               createdAt:serverTimestamp()
+            });
+            // Every approved driver automatically enters the mandatory one-week program.
+            // HR can assign a trainer later from the Training Center.
+            batch.set(trainingRef,{
+              driverUid:data.uid,driverName:data.name,
+              trainerUid:"",trainerName:"Not assigned",
+              status:"not_started",progress:0,notes:"",
+              startDate,completionDate:"",lastUpdated:new Date().toISOString()
             });
           }
           batch.update(applicationRef,{
