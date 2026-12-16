@@ -60,6 +60,7 @@ async function audit(actor, action, targetUid, details = {}) {
 
 exports.manageLeadership = onCall({
   region: "us-central1",
+  invoker: "public",
   serviceAccount: "urf-leadership-runtime@united-roads-freight.iam.gserviceaccount.com"
 }, async (request) => {
   try {
