@@ -800,7 +800,9 @@ async function loadLeadershipAdministration(){
     });
   }catch(error){
     console.error("Leadership administration load error:",error);
-    membersNode.innerHTML='<div class="empty-state">Leadership data could not be loaded. Confirm the callable function is deployed and your account has CEO or COO access.</div>';
+    membersNode.innerHTML='<div class="empty-state"></div>';
+    const errorBox=membersNode.querySelector(".empty-state");
+    errorBox.textContent="Unable to load leadership data ("+(error.code||"unknown-error")+"): "+(error.message||"No error details returned.")+" Please share this message so the connection can be diagnosed.";
     historyNode.replaceChildren();
   }
 }
