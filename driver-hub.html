@@ -84,7 +84,7 @@ body.authenticated .panel{width:100%;padding:26px}
   <section id="view-overview" class="dash-section active">
     <div class="eyebrow">Member overview</div><h2>Welcome to your Driver Hub</h2>
     <div class="dash-grid">
-      <article class="dash-card"><h3>🚛 Driver Profile</h3><p id="overview-rank">Rank: Awaiting profile</p><p id="overview-status">Status: Awaiting profile</p></article>
+      <article class="dash-card"><h3>🚛 Driver Profile</h3><p id="overview-rank">Rank: Awaiting profile</p><p id="overview-status">Status: Awaiting profile</p><p id="overview-department">Department: Not assigned</p><p id="overview-truck">Assigned truck: Not recorded</p><p id="overview-driver-id">Driver ID: Not assigned</p></article>
       <article class="dash-card"><h3>🎓 Training</h3><p>Mandatory driver training</p><p id="overview-training">Training details will appear when assigned.</p></article>
       <article class="dash-card"><h3>📅 Convoys & Events</h3><p>Company events and convoy information.</p><p>Event listings are not connected yet.</p></article>
     </div>
@@ -742,6 +742,9 @@ onAuthStateChanged(auth, async (user) => {
     showValue("profile-truck", truck, "Not recorded");
     showValue("overview-rank", "Rank: " + (rank || "Not assigned"), "");
     showValue("overview-status", "Status: " + (statusValue || "Not available"), "");
+    showValue("overview-department", "Department: " + (department || "Not assigned"), "");
+    showValue("overview-truck", "Assigned truck: " + (truck || "Not recorded"), "");
+    showValue("overview-driver-id", "Driver ID: " + (driverId || "Not assigned"), "");
     if (driver.trainingStatus || driver.trainingProgress) {
       showValue("overview-training", driver.trainingStatus || driver.trainingProgress, "Not assigned");
     }
