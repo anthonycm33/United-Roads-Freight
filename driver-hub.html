@@ -79,7 +79,7 @@ body.authenticated .panel{width:100%;padding:26px}
     <button type="button" data-view="requests">Requests</button>
     <button type="button" data-view="announcements">Announcements</button>
     <button type="button" data-view="applications" id="applications-nav" style="display:none">Applications</button>
-    <button type="button" data-view="drivers" id="drivers-nav" style="display:none">Driver Management</button>
+    <button type="button" data-view="drivers" id="drivers-nav" style="display:none">Driver / Department Management</button>
   </nav>
   <section id="view-overview" class="dash-section active">
     <div class="eyebrow">Member overview</div><h2>Welcome to your Driver Hub</h2>
@@ -140,8 +140,8 @@ body.authenticated .panel{width:100%;padding:26px}
   <section id="view-requests" class="dash-section"><div class="eyebrow">Member services</div><h2>Requests</h2><div class="empty-state">Request submissions are not enabled yet. Please contact your department manager or HR for assistance.</div></section>
   <section id="view-announcements" class="dash-section"><div class="eyebrow">Company news</div><h2>Announcements</h2><div class="empty-state">Company announcements will appear here when the announcements feed is connected.</div></section>
     <section id="view-drivers" class="dash-section">
-    <div class="eyebrow">Human resources · company-wide access</div><h2>Driver Management</h2>
-    <p class="muted">Manage company rank, department, department role, assigned truck, and driver status. Access is limited by Firestore permissions to HR and executive leadership.</p>
+    <div class="eyebrow" id="drivers-management-eyebrow">Management</div><h2 id="drivers-management-title">Driver Management</h2>
+    <p class="muted" id="drivers-management-description">Manage driver records according to your assigned permissions.</p>
     <label for="driver-management-search">Search drivers</label>
     <input id="driver-management-search" type="search" placeholder="Search by name, email, department, or driver ID">
     <div id="driver-management-list" class="training-records"><div class="empty-state">Loading driver records…</div></div>
@@ -328,11 +328,17 @@ async function loadDriverManagement() {
   const list = document.getElementById("driver-management-list");
   if (!list) return;
   list.replaceChildren();
+  const isDepartmentManager = currentLeadership?.role === "department_manager" && !!currentLeadership?.department;
+  const canManageCompanyWide = trainingIsExecutive || trainingIsHR;
+  if (!isDepartmentManager && !canManageCompanyWide) return;
   try {
-    const snap = await getDocs(collection(db, "drivers"));
+    const driversQuery = isDepartmentManager
+      ? query(collection(db, "drivers"), where("department", "==", currentLeadership.department))
+      : collection(db, "drivers");
+    const snap = await getDocs(driversQuery);
     const drivers = snap.docs.map(driverDoc => ({ id: driverDoc.id, ref: driverDoc.ref, data: driverDoc.data() }));
     if (!drivers.length) {
-      list.innerHTML = '<div class="empty-state">No driver records were found.</div>';
+      list.innerHTML = '<div class="empty-state">No drivers are currently assigned to your department.</div>';
       return;
     }
     const render = () => {
@@ -356,7 +362,7 @@ async function loadDriverManagement() {
         card.appendChild(heading);
         const meta = document.createElement("p");
         meta.className = "muted";
-        meta.textContent = [d.email || "", d.driverId || d.employeeId || item.id].filter(Boolean).join(" · ");
+        meta.textContent = [d.email || "", d.department || d.division || "", d.driverId || d.employeeId || item.id].filter(Boolean).join(" · ");
         card.appendChild(meta);
         const edit = document.createElement("form");
         edit.className = "profile-grid";
@@ -387,59 +393,54 @@ async function loadDriverManagement() {
           select.value = current;
           label.appendChild(select); edit.appendChild(label);
         };
-        addSelect("Company rank", "rank", d.rank || d.position || d.role || "", [
-          "New Driver", "Experienced Driver", "Veteran Driver", "Senior Driver", "Lead Driver"
-        ]);
-        const departmentRoles = {
-          "Operations": [
-            "Director Of Operations", "Operations Manager", "Driver Manager"
-          ],
-          "Training": [
-            "Company Trainer", "Head Of Training", "Trainer Supervisor",
-            "Senior Trainer", "Trainer", "Junior Trainer", "Trainer Trainee"
-          ],
-          "Human Resources": [
-            "Chief Human Resources Officer (CHRO)", "Head Of Human Resources",
-            "HR Supervisor", "Senior HR Representative", "HR Representative",
-            "Junior HR Representative", "HR Trainee"
-          ],
-          "Fleet Management": ["Fleet Manager"],
-          "Safety & Compliance": ["Safety & Compliance Manager"],
-          "Recruitment": ["Head Of Recruitment", "Recruiter"],
-          "Public Relations": [
-            "Chief Public Relations Officer (CPRO)", "Head Of Public Relations",
-            "PR Supervisor", "Senior PR Representative", "PR Representative",
-            "Junior PR Representative", "PR Trainee"
-          ]
-        };
-        addSelect("Department", "department", d.department || d.division || "", [
-          "Operations", "Training", "Human Resources", "Fleet Management",
-          "Safety & Compliance", "Recruitment", "Public Relations"
-        ]);
-        const roleLabel = document.createElement("label");
-        roleLabel.className = "profile-field";
-        roleLabel.textContent = "Department role";
-        const roleSelect = document.createElement("select");
-        roleSelect.name = "departmentRole";
-        const departmentSelect = edit.elements.department;
-        const populateDepartmentRoles = (selectedRole = "") => {
-          const roles = departmentRoles[departmentSelect.value] || [];
-          roleSelect.replaceChildren();
-          const choices = ["", ...roles];
-          if (selectedRole && !choices.includes(selectedRole)) choices.push(selectedRole);
-          choices.forEach(role => {
-            const option = document.createElement("option");
-            option.value = role;
-            option.textContent = role || (roles.length ? "Select a department role" : "No roles configured");
-            roleSelect.appendChild(option);
-          });
-          roleSelect.value = selectedRole && choices.includes(selectedRole) ? selectedRole : "";
-          roleSelect.disabled = roles.length === 0;
-        };
-        populateDepartmentRoles(d.departmentRole || d.departmentTitle || d.teamRole || "");
-        departmentSelect.addEventListener("change", () => populateDepartmentRoles(""));
-        roleLabel.appendChild(roleSelect);
-        edit.appendChild(roleLabel);
+        if (canManageCompanyWide) {
+          addSelect("Company rank", "rank", d.rank || d.position || d.role || "", [
+            "New Driver", "Experienced Driver", "Veteran Driver", "Senior Driver", "Lead Driver"
+          ]);
+          const departmentRoles = {
+            "Operations": ["Director Of Operations", "Operations Manager", "Driver Manager"],
+            "Training": ["Company Trainer", "Head Of Training", "Trainer Supervisor", "Senior Trainer", "Trainer", "Junior Trainer", "Trainer Trainee"],
+            "Human Resources": ["Chief Human Resources Officer (CHRO)", "Head Of Human Resources", "HR Supervisor", "Senior HR Representative", "HR Representative", "Junior HR Representative", "HR Trainee"],
+            "Fleet Management": ["Fleet Manager"],
+            "Safety & Compliance": ["Safety & Compliance Manager"],
+            "Recruitment": ["Head Of Recruitment", "Recruiter"],
+            "Public Relations": ["Chief Public Relations Officer (CPRO)", "Head Of Public Relations", "PR Supervisor", "Senior PR Representative", "PR Representative", "Junior PR Representative", "PR Trainee"]
+          };
+          addSelect("Department", "department", d.department || d.division || "", [
+            "Operations", "Training", "Human Resources", "Fleet Management",
+            "Safety & Compliance", "Recruitment", "Public Relations"
+          ]);
+          const roleLabel = document.createElement("label");
+          roleLabel.className = "profile-field";
+          roleLabel.textContent = "Department role";
+          const roleSelect = document.createElement("select");
+          roleSelect.name = "departmentRole";
+          const departmentSelect = edit.elements.department;
+          const populateDepartmentRoles = (selectedRole = "") => {
+            const roles = departmentRoles[departmentSelect.value] || [];
+            roleSelect.replaceChildren();
+            const choices = ["", ...roles];
+            if (selectedRole && !choices.includes(selectedRole)) choices.push(selectedRole);
+            choices.forEach(role => {
+              const option = document.createElement("option");
+              option.value = role;
+              option.textContent = role || (roles.length ? "Select a department role" : "No roles configured");
+              roleSelect.appendChild(option);
+            });
+            roleSelect.value = selectedRole && choices.includes(selectedRole) ? selectedRole : "";
+            roleSelect.disabled = roles.length === 0;
+          };
+          populateDepartmentRoles(d.departmentRole || d.departmentTitle || d.teamRole || "");
+          departmentSelect.addEventListener("change", () => populateDepartmentRoles(""));
+          roleLabel.appendChild(roleSelect);
+          edit.appendChild(roleLabel);
+        } else {
+          const notice = document.createElement("p");
+          notice.className = "muted";
+          notice.textContent = "Department managers can update assigned trucks and driver status. HR controls company rank, department, and department role.";
+          notice.style.gridColumn = "1/-1";
+          edit.appendChild(notice);
+        }
         addField("Assigned truck", "truck", d.truck || d.assignedTruck || d.vehicle || "");
         const statusLabel = document.createElement("label");
         statusLabel.className = "profile-field"; statusLabel.textContent = "Driver status";
@@ -460,18 +461,22 @@ async function loadDriverManagement() {
           event.preventDefault(); save.disabled = true; save.textContent = "SAVING…"; message.textContent = "";
           const values = Object.fromEntries(new FormData(edit).entries());
           const updates = {
-            rank: values.rank.trim(), department: values.department.trim(),
-            departmentRole: values.departmentRole.trim(), truck: values.truck.trim(),
-            status: values.status, managementUpdatedAt: new Date().toISOString(),
+            truck: values.truck.trim(), status: values.status,
+            managementUpdatedAt: new Date().toISOString(),
             managementUpdatedBy: currentUser.uid
           };
+          if (canManageCompanyWide) {
+            updates.rank = values.rank.trim();
+            updates.department = values.department.trim();
+            updates.departmentRole = values.departmentRole.trim();
+          }
           try {
             await updateDoc(item.ref, updates);
             item.data = { ...item.data, ...updates };
             message.textContent = "Driver record saved.";
           } catch (error) {
             console.error("Driver management save error:", error);
-            message.textContent = "Could not save this driver. Confirm your HR / executive permissions and published rules.";
+            message.textContent = "Could not save this driver. Confirm your published Firestore permissions.";
           } finally { save.disabled = false; save.textContent = "SAVE DRIVER RECORD"; }
         });
         card.appendChild(edit); list.appendChild(card);
@@ -481,10 +486,9 @@ async function loadDriverManagement() {
     document.getElementById("driver-management-search").oninput = render;
   } catch (error) {
     console.error("Driver management load error:", error);
-    list.innerHTML = '<div class="empty-state">Driver records could not be loaded. Confirm your HR or executive permissions and published Firestore rules.</div>';
+    list.innerHTML = '<div class="empty-state">Driver records could not be loaded. Confirm your published Firestore permissions and department assignment.</div>';
   }
 }
-
 async function loadApplications() {
   const list=document.getElementById("applications-list");
   if(!list) return;
@@ -583,11 +587,21 @@ async function setupTraining(user) {
     trainingIsExecutive=["admin","coo"].includes(role);
     trainingIsHR=["hr","chro","director_operations","operations_manager"].includes(role);
     trainingIsTrainer=role==="trainer"&&currentLeadership?.department==="Training";
+    const isDepartmentManager=role==="department_manager"&&!!currentLeadership?.department;
+    if(trainingIsExecutive||trainingIsHR||isDepartmentManager){
+      const managementNav=document.getElementById("drivers-nav");
+      managementNav.style.display="inline-block";
+      document.getElementById("drivers-management-eyebrow").textContent=isDepartmentManager?"Department management · "+currentLeadership.department:"Human resources · company-wide access";
+      document.getElementById("drivers-management-title").textContent=isDepartmentManager?"Department Management":"Driver Management";
+      document.getElementById("drivers-management-description").textContent=isDepartmentManager
+        ?"View your department team and update assigned trucks and driver status. HR controls company rank, department, and department role."
+        :"Manage company rank, department, department role, assigned truck, and driver status across the company.";
+      managementNav.textContent=isDepartmentManager?"Department Management":"Driver Management";
+      await loadDriverManagement();
+    }
     if(trainingIsExecutive||trainingIsHR){
       document.getElementById("applications-nav").style.display="inline-block";
-      document.getElementById("drivers-nav").style.display="inline-block";
       await loadApplications();
-      await loadDriverManagement();
     }
     const adminPanel=document.getElementById("training-admin");
     if(trainingIsExecutive||trainingIsHR){
