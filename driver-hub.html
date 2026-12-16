@@ -390,11 +390,56 @@ async function loadDriverManagement() {
         addSelect("Company rank", "rank", d.rank || d.position || d.role || "", [
           "New Driver", "Experienced Driver", "Veteran Driver", "Senior Driver", "Lead Driver"
         ]);
+        const departmentRoles = {
+          "Operations": [
+            "Director Of Operations", "Operations Manager", "Driver Manager"
+          ],
+          "Training": [
+            "Company Trainer", "Head Of Training", "Trainer Supervisor",
+            "Senior Trainer", "Trainer", "Junior Trainer", "Trainer Trainee"
+          ],
+          "Human Resources": [
+            "Chief Human Resources Officer (CHRO)", "Head Of Human Resources",
+            "HR Supervisor", "Senior HR Representative", "HR Representative",
+            "Junior HR Representative", "HR Trainee"
+          ],
+          "Fleet Management": ["Fleet Manager"],
+          "Safety & Compliance": ["Safety & Compliance Manager"],
+          "Recruitment": ["Head Of Recruitment", "Recruiter"],
+          "Public Relations": [
+            "Chief Public Relations Officer (CPRO)", "Head Of Public Relations",
+            "PR Supervisor", "Senior PR Representative", "PR Representative",
+            "Junior PR Representative", "PR Trainee"
+          ]
+        };
         addSelect("Department", "department", d.department || d.division || "", [
           "Operations", "Training", "Human Resources", "Fleet Management",
           "Safety & Compliance", "Recruitment", "Public Relations"
         ]);
-        addField("Department role", "departmentRole", d.departmentRole || d.departmentTitle || d.teamRole || "");
+        const roleLabel = document.createElement("label");
+        roleLabel.className = "profile-field";
+        roleLabel.textContent = "Department role";
+        const roleSelect = document.createElement("select");
+        roleSelect.name = "departmentRole";
+        const departmentSelect = edit.elements.department;
+        const populateDepartmentRoles = (selectedRole = "") => {
+          const roles = departmentRoles[departmentSelect.value] || [];
+          roleSelect.replaceChildren();
+          const choices = ["", ...roles];
+          if (selectedRole && !choices.includes(selectedRole)) choices.push(selectedRole);
+          choices.forEach(role => {
+            const option = document.createElement("option");
+            option.value = role;
+            option.textContent = role || (roles.length ? "Select a department role" : "No roles configured");
+            roleSelect.appendChild(option);
+          });
+          roleSelect.value = selectedRole && choices.includes(selectedRole) ? selectedRole : "";
+          roleSelect.disabled = roles.length === 0;
+        };
+        populateDepartmentRoles(d.departmentRole || d.departmentTitle || d.teamRole || "");
+        departmentSelect.addEventListener("change", () => populateDepartmentRoles(""));
+        roleLabel.appendChild(roleSelect);
+        edit.appendChild(roleLabel);
         addField("Assigned truck", "truck", d.truck || d.assignedTruck || d.vehicle || "");
         const statusLabel = document.createElement("label");
         statusLabel.className = "profile-field"; statusLabel.textContent = "Driver status";
