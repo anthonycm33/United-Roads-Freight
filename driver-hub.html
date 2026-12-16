@@ -827,7 +827,16 @@ document.getElementById("leadership-search-form").addEventListener("submit",asyn
       ],"SELECT MEMBER",()=>{select.value=driver.uid;document.getElementById("leadership-assignment-status").textContent="Selected "+(driver.name||"member")+". Choose a role below.";document.getElementById("leadership-role").focus();}));
     });
     if(!data.drivers?.length)results.innerHTML='<div class="empty-state">No approved Driver Hub members matched. Only existing driver accounts can be appointed.</div>';
-  }catch(error){console.error(error);results.innerHTML='<div class="empty-state">'+(error.message||"Driver search failed.")+'</div>';}
+  }catch(error){
+    console.error("Leadership driver search failed:",error);
+    const details=[error.code||"no-code",error.message||"No message returned"];
+    if(error.customData)details.push(JSON.stringify(error.customData));
+    results.replaceChildren();
+    const errorNode=document.createElement("div");
+    errorNode.className="empty-state";
+    errorNode.textContent=details.join(" — ");
+    results.appendChild(errorNode);
+  }
   finally{button.disabled=false;button.textContent="SEARCH DRIVERS";}
 });
 document.getElementById("leadership-role").addEventListener("change",event=>{
