@@ -128,8 +128,7 @@ body.authenticated .panel{width:100%;padding:26px}
       <p class="muted">Create a training record and assign the trainer. Trainers can then update progress on records assigned to them.</p>
       <form id="training-create-form">
         <label for="training-driver">Driver</label><select id="training-driver" required><option value="">Choose a driver</option></select>
-        <label for="training-trainer-uid">Assigned trainer Firebase UID</label><input id="training-trainer-uid" type="text" required placeholder="Paste the trainer's Firebase Auth UID">
-        <label for="training-trainer-name">Trainer display name</label><input id="training-trainer-name" type="text" required placeholder="Trainer name">
+        <label for="training-trainer-select">Assigned trainer</label><select id="training-trainer-select" required><option value="">Choose a trainer</option></select>
         <label for="training-start-date">Start date</label><input id="training-start-date" type="date" required>
         <button id="training-create-button" type="submit">CREATE TRAINING RECORD</button>
         <p id="training-create-status" class="status" role="status" aria-live="polite"></p>
@@ -252,6 +251,7 @@ let currentLeadership = null;
 let trainingIsExecutive = false;
 let trainingIsHR = false;
 let trainingIsTrainer = false;
+let trainingDirectory = [];
 
 const trainingStatusText = value => {
   const labels = { not_started: "Not Started", in_progress: "In Progress", completed: "Completed", passed: "Passed", failed: "Needs Retraining" };
@@ -323,14 +323,16 @@ function makeTrainingCard(record, recordId, canEdit) {
     const assignForm=document.createElement("form");
     assignForm.className="training-edit-form";
     const assignTitle=document.createElement("h3");assignTitle.textContent="Assign / Change Trainer";assignForm.appendChild(assignTitle);
-    const uidLabel=document.createElement("label");uidLabel.textContent="Trainer Firebase Auth UID";
-    const uidInput=document.createElement("input");uidInput.type="text";uidInput.required=true;uidInput.value=record.trainerUid||"";uidInput.placeholder="Paste trainer UID";uidLabel.appendChild(uidInput);assignForm.appendChild(uidLabel);
-    const nameLabel=document.createElement("label");nameLabel.textContent="Trainer display name";
-    const nameInput=document.createElement("input");nameInput.type="text";nameInput.required=true;nameInput.value=record.trainerName||"";nameInput.placeholder="Trainer name";nameLabel.appendChild(nameInput);assignForm.appendChild(nameLabel);
+    const trainerLabel=document.createElement("label");trainerLabel.textContent="Find and assign trainer";
+    const trainerSelect=document.createElement("select");trainerSelect.required=true;
+    const emptyOption=document.createElement("option");emptyOption.value="";emptyOption.textContent="Choose a trainer";trainerSelect.appendChild(emptyOption);
+    trainingDirectory.forEach(person=>{const option=document.createElement("option");option.value=person.uid;option.textContent=person.name;option.dataset.name=person.name;trainerSelect.appendChild(option);});
+    if(record.trainerUid&&!trainingDirectory.some(person=>person.uid===record.trainerUid)){const option=document.createElement("option");option.value=record.trainerUid;option.textContent=record.trainerName||"Currently assigned trainer";option.dataset.name=record.trainerName||"Trainer";trainerSelect.appendChild(option);}
+    trainerSelect.value=record.trainerUid||"";trainerLabel.appendChild(trainerSelect);assignForm.appendChild(trainerLabel);
     const assignButton=document.createElement("button");assignButton.type="submit";assignButton.textContent="SAVE TRAINER ASSIGNMENT";assignForm.appendChild(assignButton);
     const assignMessage=document.createElement("p");assignMessage.className="status";assignForm.appendChild(assignMessage);
     assignForm.addEventListener("submit",async event=>{event.preventDefault();assignButton.disabled=true;assignButton.textContent="SAVING…";assignMessage.textContent="";
-      try{await updateDoc(doc(db,"trainingRecords",recordId),{trainerUid:uidInput.value.trim(),trainerName:nameInput.value.trim(),lastUpdated:new Date().toISOString()});assignMessage.textContent="Trainer assignment saved.";await loadTraining();}
+      try{await updateDoc(doc(db,"trainingRecords",recordId),{trainerUid:trainerSelect.value,trainerName:trainerSelect.selectedOptions[0]?.dataset.name||trainerSelect.selectedOptions[0]?.textContent||'',lastUpdated:new Date().toISOString()});assignMessage.textContent="Trainer assignment saved.";await loadTraining();}
       catch(error){console.error(error);assignMessage.textContent="Could not save trainer assignment. Check executive / HR permissions.";}
       finally{assignButton.disabled=false;assignButton.textContent="SAVE TRAINER ASSIGNMENT";}
     });
@@ -661,6 +663,12 @@ async function setupTraining(user) {
     const adminPanel=document.getElementById("training-admin");
     if(trainingIsExecutive||trainingIsHR){
       adminPanel.style.display="block";
+      const trainerSelect=document.getElementById("training-trainer-select");
+      const trainerSnap=await getDocs(query(collection(db,"leadership"),where("role","==","trainer"),where("department","==","Training")));
+      trainingDirectory=trainerSnap.docs.map(d=>{const data=d.data();return {uid:d.id,name:data.displayName||data.name||data.trainerName||data.username||("Trainer ("+d.id.slice(0,6)+")")};});
+      trainingDirectory.sort((a,b)=>a.name.localeCompare(b.name));
+      trainingDirectory.forEach(person=>{const option=document.createElement("option");option.value=person.uid;option.textContent=person.name;option.dataset.name=person.name;trainerSelect.appendChild(option);});
+      if(!trainingDirectory.length){const option=document.createElement("option");option.disabled=true;option.textContent="No Training department trainers found";trainerSelect.appendChild(option);}
       const drivers=await getDocs(collection(db,"drivers"));
       const select=document.getElementById("training-driver");
       drivers.forEach(d=>{const data=d.data();const option=document.createElement("option");option.value=data.authUid||"";option.textContent=(data.name||data.displayName||"Unnamed Driver")+" · "+(data.authUid||d.id);option.dataset.name=data.name||data.displayName||"Driver";if(option.value)select.appendChild(option);});
@@ -677,8 +685,8 @@ document.getElementById("training-create-form").addEventListener("submit",async 
   try{
     await addDoc(collection(db,"trainingRecords"),{
       driverUid,driverName:driverSelect.selectedOptions[0].dataset.name||driverSelect.selectedOptions[0].textContent,
-      trainerUid:document.getElementById("training-trainer-uid").value.trim(),
-      trainerName:document.getElementById("training-trainer-name").value.trim(),
+      trainerUid:document.getElementById("training-trainer-select").value,
+      trainerName:document.getElementById("training-trainer-select").selectedOptions[0]?.dataset.name||document.getElementById("training-trainer-select").selectedOptions[0]?.textContent||"",
       status:"not_started",progress:0,notes:"",
       startDate:document.getElementById("training-start-date").value,
       completionDate:"",lastUpdated:new Date().toISOString()
