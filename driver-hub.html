@@ -79,6 +79,7 @@ body.authenticated .panel{width:100%;padding:26px}
     <button type="button" data-view="requests">Requests</button>
     <button type="button" data-view="announcements">Announcements</button>
     <button type="button" data-view="applications" id="applications-nav" style="display:none">Applications</button>
+    <button type="button" data-view="drivers" id="drivers-nav" style="display:none">Driver Management</button>
   </nav>
   <section id="view-overview" class="dash-section active">
     <div class="eyebrow">Member overview</div><h2>Welcome to your Driver Hub</h2>
@@ -138,7 +139,14 @@ body.authenticated .panel{width:100%;padding:26px}
   <section id="view-convoys" class="dash-section"><div class="eyebrow">Company calendar</div><h2>Convoys & Events</h2><div class="empty-state">There are no convoy or event records connected to the Driver Hub yet.</div></section>
   <section id="view-requests" class="dash-section"><div class="eyebrow">Member services</div><h2>Requests</h2><div class="empty-state">Request submissions are not enabled yet. Please contact your department manager or HR for assistance.</div></section>
   <section id="view-announcements" class="dash-section"><div class="eyebrow">Company news</div><h2>Announcements</h2><div class="empty-state">Company announcements will appear here when the announcements feed is connected.</div></section>
-  <section id="view-applications" class="dash-section">
+    <section id="view-drivers" class="dash-section">
+    <div class="eyebrow">Human resources · company-wide access</div><h2>Driver Management</h2>
+    <p class="muted">Manage company rank, department, department role, assigned truck, and driver status. Access is limited by Firestore permissions to HR and executive leadership.</p>
+    <label for="driver-management-search">Search drivers</label>
+    <input id="driver-management-search" type="search" placeholder="Search by name, email, department, or driver ID">
+    <div id="driver-management-list" class="training-records"><div class="empty-state">Loading driver records…</div></div>
+  </section>
+<section id="view-applications" class="dash-section">
     <div class="eyebrow">Human resources</div><h2>Driver Applications</h2>
     <p class="muted">Review new applicants before granting access to the Driver Hub.</p>
     <div id="applications-list" class="training-records"><div class="empty-state">Loading applications…</div></div>
@@ -316,6 +324,99 @@ function makeTrainingCard(record, recordId, canEdit) {
   }
   return card;
 }
+async function loadDriverManagement() {
+  const list = document.getElementById("driver-management-list");
+  if (!list) return;
+  list.replaceChildren();
+  try {
+    const snap = await getDocs(collection(db, "drivers"));
+    const drivers = snap.docs.map(driverDoc => ({ id: driverDoc.id, ref: driverDoc.ref, data: driverDoc.data() }));
+    if (!drivers.length) {
+      list.innerHTML = '<div class="empty-state">No driver records were found.</div>';
+      return;
+    }
+    const render = () => {
+      const term = (document.getElementById("driver-management-search").value || "").trim().toLowerCase();
+      list.replaceChildren();
+      const filtered = drivers.filter(item => {
+        const d = item.data;
+        return [d.name, d.displayName, d.email, d.department, d.division, d.driverId, d.employeeId, d.authUid]
+          .some(value => String(value || "").toLowerCase().includes(term));
+      });
+      if (!filtered.length) {
+        list.innerHTML = '<div class="empty-state">No drivers match that search.</div>';
+        return;
+      }
+      filtered.forEach(item => {
+        const d = item.data;
+        const card = document.createElement("article");
+        card.className = "training-record";
+        const heading = document.createElement("h3");
+        heading.textContent = d.name || d.displayName || "Unnamed Driver";
+        card.appendChild(heading);
+        const meta = document.createElement("p");
+        meta.className = "muted";
+        meta.textContent = [d.email || "", d.driverId || d.employeeId || item.id].filter(Boolean).join(" · ");
+        card.appendChild(meta);
+        const edit = document.createElement("form");
+        edit.className = "profile-grid";
+        const addField = (labelText, field, value) => {
+          const label = document.createElement("label");
+          label.className = "profile-field";
+          label.textContent = labelText;
+          const input = document.createElement("input");
+          input.type = "text"; input.maxLength = 100;
+          input.value = value == null ? "" : String(value); input.name = field;
+          label.appendChild(input); edit.appendChild(label);
+        };
+        addField("Company rank", "rank", d.rank || d.position || d.role || "");
+        addField("Department", "department", d.department || d.division || "");
+        addField("Department role", "departmentRole", d.departmentRole || d.departmentTitle || d.teamRole || "");
+        addField("Assigned truck", "truck", d.truck || d.assignedTruck || d.vehicle || "");
+        const statusLabel = document.createElement("label");
+        statusLabel.className = "profile-field"; statusLabel.textContent = "Driver status";
+        const statusSelect = document.createElement("select"); statusSelect.name = "status";
+        ["Active", "On Leave", "Inactive", "Suspended", "Probation"].forEach(value => {
+          const option = document.createElement("option"); option.value = value; option.textContent = value; statusSelect.appendChild(option);
+        });
+        const currentStatus = d.status || d.driverStatus || "Active";
+        if (![...statusSelect.options].some(option => option.value === currentStatus)) {
+          const option = document.createElement("option"); option.value = currentStatus; option.textContent = currentStatus; statusSelect.appendChild(option);
+        }
+        statusSelect.value = currentStatus; statusLabel.appendChild(statusSelect); edit.appendChild(statusLabel);
+        const actions = document.createElement("div"); actions.style.gridColumn = "1/-1";
+        const save = document.createElement("button"); save.type = "submit"; save.textContent = "SAVE DRIVER RECORD";
+        const message = document.createElement("p"); message.className = "status"; message.setAttribute("role", "status");
+        actions.append(save, message); edit.appendChild(actions);
+        edit.addEventListener("submit", async event => {
+          event.preventDefault(); save.disabled = true; save.textContent = "SAVING…"; message.textContent = "";
+          const values = Object.fromEntries(new FormData(edit).entries());
+          const updates = {
+            rank: values.rank.trim(), department: values.department.trim(),
+            departmentRole: values.departmentRole.trim(), truck: values.truck.trim(),
+            status: values.status, managementUpdatedAt: new Date().toISOString(),
+            managementUpdatedBy: currentUser.uid
+          };
+          try {
+            await updateDoc(item.ref, updates);
+            item.data = { ...item.data, ...updates };
+            message.textContent = "Driver record saved.";
+          } catch (error) {
+            console.error("Driver management save error:", error);
+            message.textContent = "Could not save this driver. Confirm your HR / executive permissions and published rules.";
+          } finally { save.disabled = false; save.textContent = "SAVE DRIVER RECORD"; }
+        });
+        card.appendChild(edit); list.appendChild(card);
+      });
+    };
+    render();
+    document.getElementById("driver-management-search").oninput = render;
+  } catch (error) {
+    console.error("Driver management load error:", error);
+    list.innerHTML = '<div class="empty-state">Driver records could not be loaded. Confirm your HR or executive permissions and published Firestore rules.</div>';
+  }
+}
+
 async function loadApplications() {
   const list=document.getElementById("applications-list");
   if(!list) return;
@@ -416,7 +517,9 @@ async function setupTraining(user) {
     trainingIsTrainer=role==="trainer"&&currentLeadership?.department==="Training";
     if(trainingIsExecutive||trainingIsHR){
       document.getElementById("applications-nav").style.display="inline-block";
+      document.getElementById("drivers-nav").style.display="inline-block";
       await loadApplications();
+      await loadDriverManagement();
     }
     const adminPanel=document.getElementById("training-admin");
     if(trainingIsExecutive||trainingIsHR){
