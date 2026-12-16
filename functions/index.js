@@ -1,6 +1,7 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const logger = require("firebase-functions/logger");
 
 initializeApp();
 const db = getFirestore();
@@ -61,6 +62,7 @@ exports.manageLeadership = onCall({
   region: "us-central1",
   serviceAccount: "urf-leadership-runtime@united-roads-freight.iam.gserviceaccount.com"
 }, async (request) => {
+  try {
   const actor = await requireExecutive(request);
   const data = request.data || {};
   const operation = data.operation;
@@ -194,4 +196,16 @@ exports.manageLeadership = onCall({
   }
 
   throw new HttpsError("invalid-argument", "Unknown leadership management operation.");
+  } catch (error) {
+    logger.error("manageLeadership failed", {
+      code: error && error.code ? error.code : "unknown",
+      message: error && error.message ? error.message : String(error),
+      stack: error && error.stack ? error.stack : ""
+    });
+    if (error instanceof HttpsError) throw error;
+    throw new HttpsError(
+      "internal",
+      "Leadership service failed: " + (error && error.message ? error.message : "Unknown server error.")
+    );
+  }
 });
