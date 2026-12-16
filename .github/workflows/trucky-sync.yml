@@ -5,6 +5,10 @@ on:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
+  push:
+    paths:
+      - "sync-trucky-stats.js"
+      - ".github/workflows/trucky-sync.yml"
 
 permissions:
   contents: read
