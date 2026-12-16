@@ -78,6 +78,7 @@ body.authenticated .panel{width:100%;padding:26px}
     <button type="button" data-view="convoys">Convoys & Events</button>
     <button type="button" data-view="requests">Requests</button>
     <button type="button" data-view="announcements">Announcements</button>
+    <button type="button" data-view="applications" id="applications-nav" style="display:none">Applications</button>
   </nav>
   <section id="view-overview" class="dash-section active">
     <div class="eyebrow">Member overview</div><h2>Welcome to your Driver Hub</h2>
@@ -137,6 +138,11 @@ body.authenticated .panel{width:100%;padding:26px}
   <section id="view-convoys" class="dash-section"><div class="eyebrow">Company calendar</div><h2>Convoys & Events</h2><div class="empty-state">There are no convoy or event records connected to the Driver Hub yet.</div></section>
   <section id="view-requests" class="dash-section"><div class="eyebrow">Member services</div><h2>Requests</h2><div class="empty-state">Request submissions are not enabled yet. Please contact your department manager or HR for assistance.</div></section>
   <section id="view-announcements" class="dash-section"><div class="eyebrow">Company news</div><h2>Announcements</h2><div class="empty-state">Company announcements will appear here when the announcements feed is connected.</div></section>
+  <section id="view-applications" class="dash-section">
+    <div class="eyebrow">Human resources</div><h2>Driver Applications</h2>
+    <p class="muted">Review new applicants before granting access to the Driver Hub.</p>
+    <div id="applications-list" class="training-records"><div class="empty-state">Loading applications…</div></div>
+  </section>
   <div id="signed-status" class="status" role="status" aria-live="polite"></div>
 </div>
 </section>
@@ -164,7 +170,8 @@ import {
   getDocs,
   updateDoc,
   addDoc,
-  serverTimestamp
+  serverTimestamp,
+  writeBatch
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyA3KQV_l4SH5T2CNx5CA-P4HEo7GFa4sx4",
@@ -215,11 +222,7 @@ document.getElementById("register-form").addEventListener("submit",async event=>
  }finally{button.disabled=false;button.textContent="CREATE ACCOUNT & SUBMIT APPLICATION";}
 });
 
-onAuthStateChanged(auth, user => {
-  loginView.classList.toggle('hide', !!user);
-  signedView.classList.toggle('show', !!user);
-  if (user) document.getElementById('signed-email').textContent = user.email || 'URF member';
-});
+// Dashboard visibility is controlled only after Firestore access is verified.
 form.addEventListener('submit', async event => {
   event.preventDefault(); setStatus(''); signin.disabled = true; signin.textContent = 'SIGNING IN…';
   try { await signInWithEmailAndPassword(auth, email.value.trim(), password.value); password.value = ''; }
@@ -313,6 +316,65 @@ function makeTrainingCard(record, recordId, canEdit) {
   }
   return card;
 }
+async function loadApplications() {
+  const list=document.getElementById("applications-list");
+  if(!list) return;
+  list.replaceChildren();
+  try {
+    const snap=await getDocs(query(collection(db,"applications"),where("status","==","pending")));
+    if(snap.empty){list.innerHTML='<div class="empty-state">There are no pending applications right now.</div>';return;}
+    snap.forEach(applicationDoc=>{
+      const data=applicationDoc.data();
+      const card=document.createElement("article");card.className="training-record";
+      const title=document.createElement("h3");title.textContent=data.name||"Unnamed applicant";card.appendChild(title);
+      const details=document.createElement("div");details.className="profile-grid";
+      const fields=[["Email",data.email],["Discord",data.discord],["Location",data.location],["Game",data.game],["TruckersMP",data.truckersmp],["Experience",data.experience]];
+      fields.forEach(([label,value])=>{const item=document.createElement("div");item.className="profile-field";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=safeText(value);item.append(small,strong);details.appendChild(item);});
+      card.appendChild(details);
+      const notesLabel=document.createElement("label");notesLabel.textContent="HR review notes";
+      const notes=document.createElement("textarea");notes.rows=2;notes.maxLength=1000;notes.placeholder="Optional notes for the applicant record";notesLabel.appendChild(notes);card.appendChild(notesLabel);
+      const actions=document.createElement("div");actions.className="profile-grid";
+      const approve=document.createElement("button");approve.type="button";approve.textContent="APPROVE & CREATE DRIVER";
+      const reject=document.createElement("button");reject.type="button";reject.className="secondary";reject.textContent="REJECT APPLICATION";
+      const message=document.createElement("p");message.className="status";
+      async function review(decision){
+        approve.disabled=true;reject.disabled=true;message.textContent=decision==="approved"?"Approving application…":"Rejecting application…";
+        try{
+          const batch=writeBatch(db);
+          const applicationRef=doc(db,"applications",applicationDoc.id);
+          if(decision==="approved"){
+            const driverRef=doc(collection(db,"drivers"));
+            batch.set(driverRef,{
+              authUid:data.uid,name:data.name,email:data.email,discord:data.discord||"",
+              location:data.location||"",game:data.game||"",truckersmp:data.truckersmp||"",
+              experience:data.experience||"",rank:"New Driver",status:"Active",
+              createdAt:serverTimestamp()
+            });
+          }
+          batch.update(applicationRef,{
+            status:decision,reviewedBy:currentUser.uid,reviewedAt:serverTimestamp(),
+            reviewNotes:notes.value.trim()
+          });
+          await batch.commit();
+          message.textContent=decision==="approved"?"Approved. Driver profile created.":"Application rejected.";
+          card.remove();
+          if(!list.children.length) list.innerHTML='<div class="empty-state">There are no pending applications right now.</div>';
+        }catch(error){
+          console.error("Application review error:",error);
+          message.textContent="Could not process this application. Check your HR permissions and Firestore rules.";
+          approve.disabled=false;reject.disabled=false;
+        }
+      }
+      approve.addEventListener("click",()=>review("approved"));
+      reject.addEventListener("click",()=>review("rejected"));
+      actions.append(approve,reject);card.append(actions,message);list.appendChild(card);
+    });
+  }catch(error){
+    console.error("Applications load error:",error);
+    list.innerHTML='<div class="empty-state">Applications could not be loaded. Confirm your HR or executive permissions and published Firestore rules.</div>';
+  }
+}
+
 async function loadTraining() {
   const list=document.getElementById("training-records");
   const summaryStatus=document.getElementById("training-status");
@@ -342,6 +404,10 @@ async function setupTraining(user) {
     trainingIsExecutive=["admin","coo"].includes(role);
     trainingIsHR=["hr","chro","director_operations","operations_manager"].includes(role);
     trainingIsTrainer=role==="trainer"&&currentLeadership?.department==="Training";
+    if(trainingIsExecutive||trainingIsHR){
+      document.getElementById("applications-nav").style.display="inline-block";
+      await loadApplications();
+    }
     const adminPanel=document.getElementById("training-admin");
     if(trainingIsExecutive||trainingIsHR){
       adminPanel.style.display="block";
@@ -427,16 +493,32 @@ document.getElementById("member-profile-form").addEventListener("submit", async 
 });
 
 onAuthStateChanged(auth, async (user) => {
-  document.body.classList.toggle("authenticated", !!user);
-  if (!user) return;
-  showValue("profile-email", user.email, "Not available");
-  setupTraining(user);
+  if (!user) {
+    document.body.classList.remove("authenticated");
+    loginView.classList.remove("hide");
+    signedView.classList.remove("show");
+    currentDriverRef=null;currentDriverData=null;currentUser=null;currentLeadership=null;
+    return;
+  }
   try {
-    const driversQuery = query(collection(db, "drivers"), where("authUid", "==", user.uid));
-    const driverSnap = await getDocs(driversQuery);
+    const leadershipSnap=await getDoc(doc(db,"leadership",user.uid));
+    const leadershipData=leadershipSnap.exists()?leadershipSnap.data():null;
+    const driversQuery=query(collection(db,"drivers"),where("authUid","==",user.uid));
+    const driverSnap=await getDocs(driversQuery);
+    const isAuthorized=!!leadershipData||!driverSnap.empty;
+    if(!isAuthorized){
+      await signOut(auth);
+      loginView.classList.remove("hide");signedView.classList.remove("show");
+      setStatus("Your application is awaiting HR review. Driver Hub access will be available after approval.");
+      return;
+    }
+    document.body.classList.add("authenticated");
+    loginView.classList.add("hide");signedView.classList.add("show");
+    showValue("profile-email",user.email,"Not available");
+    await setupTraining(user);
     if (driverSnap.empty) {
-      showValue("signed-email", user.displayName || user.email, "URF Driver");
-      signedStatus.textContent = "Your sign-in is successful, but no driver profile is linked to this account yet. Please contact HR.";
+      showValue("signed-email",user.displayName||user.email,"URF Leadership");
+      signedStatus.textContent="Leadership access verified.";
       return;
     }
     currentDriverRef = driverSnap.docs[0].ref;
