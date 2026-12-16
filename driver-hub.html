@@ -80,6 +80,7 @@ body.authenticated .panel{width:100%;padding:26px}
     <button type="button" data-view="announcements">Announcements</button>
     <button type="button" data-view="applications" id="applications-nav" style="display:none">Applications</button>
     <button type="button" data-view="drivers" id="drivers-nav" style="display:none">Driver / Department Management</button>
+    <button type="button" data-view="leadership" id="leadership-nav" style="display:none">Executive Administration</button>
   </nav>
   <section id="view-overview" class="dash-section active">
     <div class="eyebrow">Member overview</div><h2>Welcome to your Driver Hub</h2>
@@ -150,6 +151,48 @@ body.authenticated .panel{width:100%;padding:26px}
     <p class="muted">Review new applicants before granting access to the Driver Hub.</p>
     <div id="applications-list" class="training-records"><div class="empty-state">Loading applications…</div></div>
   </section>
+  <section id="view-leadership" class="dash-section">
+    <div class="eyebrow">Executive access only</div><h2>Leadership Administration</h2>
+    <p class="muted">Appoint, update, and remove company leadership permissions. Changes are recorded in the leadership audit history.</p>
+    <div class="dash-card">
+      <h3>Find an approved Driver Hub member</h3>
+      <form id="leadership-search-form">
+        <label for="leadership-search-term">Search by name, email, or driver ID</label>
+        <input id="leadership-search-term" type="search" maxlength="80" placeholder="Enter at least part of a name, email, or ID" required>
+        <button id="leadership-search-button" type="submit">SEARCH DRIVERS</button>
+      </form>
+      <div id="leadership-search-results" class="training-records" aria-live="polite"></div>
+    </div>
+    <div class="dash-card" style="margin-top:16px">
+      <h3>Assign or update leadership position</h3>
+      <form id="leadership-assignment-form">
+        <label for="leadership-member">Selected member</label>
+        <select id="leadership-member" required><option value="">Search and select an approved driver first</option></select>
+        <label for="leadership-role">Company leadership role</label>
+        <select id="leadership-role" required>
+          <option value="">Choose a role</option>
+          <option value="admin">CEO / Administrator</option><option value="coo">Chief Operating Officer</option>
+          <option value="hr">Human Resources</option><option value="chro">Chief Human Resources Officer</option>
+          <option value="director_operations">Director of Operations</option><option value="operations_manager">Operations Manager</option>
+          <option value="department_manager">Department Manager</option><option value="trainer">Trainer</option>
+        </select>
+        <label for="leadership-department">Department (required for Department Manager and Trainer)</label>
+        <select id="leadership-department">
+          <option value="">No department / company-wide</option><option>Operations</option><option>Training</option>
+          <option>Human Resources</option><option>Fleet Management</option><option>Safety &amp; Compliance</option>
+          <option>Recruitment</option><option>Public Relations</option>
+        </select>
+        <label for="leadership-title">Position title (optional)</label>
+        <input id="leadership-title" type="text" maxlength="100" placeholder="e.g. Head of Training">
+        <button id="leadership-save-button" type="submit">SAVE LEADERSHIP POSITION</button>
+        <p id="leadership-assignment-status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+    <h3>Current Leadership Team</h3>
+    <div id="leadership-members" class="training-records"><div class="empty-state">Loading leadership team…</div></div>
+    <h3>Recent Leadership Audit History</h3>
+    <div id="leadership-history" class="training-records"><div class="empty-state">No history loaded.</div></div>
+  </section>
   <div id="signed-status" class="status" role="status" aria-live="polite"></div>
 </div>
 </section>
@@ -157,6 +200,7 @@ body.authenticated .panel{width:100%;padding:26px}
 <footer class="foot">United Roads Freight · United in Strength. Driven by Reliability. Delivered with Excellence.</footer>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
 
 import {
   getAuth,
@@ -192,6 +236,8 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+const functions = getFunctions(app, "us-central1");
+const manageLeadership = httpsCallable(functions, "manageLeadership");
 const form = document.getElementById('login-form');
 const email = document.getElementById('email');
 const password = document.getElementById('password');
@@ -642,6 +688,10 @@ async function setupTraining(user) {
     currentLeadership=leadershipSnap.exists()?leadershipSnap.data():null;
     const role=currentLeadership?.role||"";
     trainingIsExecutive=["admin","coo"].includes(role);
+    if(trainingIsExecutive){
+      document.getElementById("leadership-nav").style.display="inline-block";
+      await loadLeadershipAdministration();
+    }
     trainingIsHR=["hr","chro","director_operations","operations_manager"].includes(role);
     trainingIsTrainer=role==="trainer"&&currentLeadership?.department==="Training";
     const isDepartmentManager=role==="department_manager"&&!!currentLeadership?.department;
@@ -694,6 +744,112 @@ document.getElementById("training-create-form").addEventListener("submit",async 
     message.textContent="Training record created and trainer assigned.";event.target.reset();await loadTraining();
   }catch(error){console.error(error);message.textContent="Could not create the record. Confirm you have HR or executive permissions.";}
   finally{button.disabled=false;button.textContent="CREATE TRAINING RECORD";}
+});
+
+const leadershipRoleLabels = {
+  admin:"CEO / Administrator",coo:"Chief Operating Officer",hr:"Human Resources",
+  chro:"Chief Human Resources Officer",director_operations:"Director of Operations",
+  operations_manager:"Operations Manager",department_manager:"Department Manager",trainer:"Trainer"
+};
+const leadershipCall = async payload => (await manageLeadership(payload)).data;
+function leadershipCard(title, lines, buttonLabel, onButton) {
+  const card=document.createElement("article");card.className="training-record";
+  const heading=document.createElement("h3");heading.textContent=title;card.appendChild(heading);
+  lines.forEach(line=>{const p=document.createElement("p");p.className="muted";p.textContent=line;card.appendChild(p);});
+  if(buttonLabel){const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent=buttonLabel;button.addEventListener("click",onButton);card.appendChild(button);}
+  return card;
+}
+async function loadLeadershipAdministration(){
+  const membersNode=document.getElementById("leadership-members");
+  const historyNode=document.getElementById("leadership-history");
+  membersNode.innerHTML='<div class="empty-state">Loading leadership team…</div>';
+  historyNode.innerHTML='<div class="empty-state">Loading audit history…</div>';
+  try{
+    const result=await leadershipCall({operation:"list"});
+    membersNode.replaceChildren();
+    if(!result.members?.length) membersNode.innerHTML='<div class="empty-state">No leadership positions are assigned.</div>';
+    (result.members||[]).sort((a,b)=>(a.name||a.email||"").localeCompare(b.name||b.email||"")).forEach(member=>{
+      const role=leadershipRoleLabels[member.role]||member.role||"Unassigned";
+      const isSelf=member.uid===currentUser?.uid;
+      const card=leadershipCard(member.name||member.email||"URF Member",[
+        "Role: "+role,
+        "Department: "+(member.department||"Company-wide"),
+        "Title: "+(member.title||"Not specified"),
+        "Email: "+(member.email||"Not recorded"),
+        "Account UID: "+member.uid
+      ],isSelf?"YOUR ACCOUNT":"REMOVE LEADERSHIP ACCESS",async()=>{
+        if(isSelf)return;
+        if(!confirm("Remove leadership access for "+(member.name||member.email||member.uid)+"? Their driver account and driver record will remain."))return;
+        try{
+          await leadershipCall({operation:"remove",uid:member.uid});
+          document.getElementById("leadership-assignment-status").textContent="Leadership access removed. Driver account retained.";
+          await loadLeadershipAdministration();
+        }catch(error){document.getElementById("leadership-assignment-status").textContent=error.message||"Unable to remove leadership access.";}
+      });
+      membersNode.appendChild(card);
+    });
+    historyNode.replaceChildren();
+    if(!result.history?.length)historyNode.innerHTML='<div class="empty-state">No leadership changes have been recorded yet.</div>';
+    (result.history||[]).forEach(item=>{
+      const date=item.createdAt?new Date(item.createdAt).toLocaleString():"Time unavailable";
+      historyNode.appendChild(leadershipCard((item.action||"change").toUpperCase()+" · "+date,[
+        "Target account: "+(item.targetUid||"Not recorded"),
+        "Changed by: "+(item.actorRole||"Executive")+" ("+(item.actorUid||"unknown")+")",
+        "Details: "+JSON.stringify(item.details||{})
+      ]));
+    });
+  }catch(error){
+    console.error("Leadership administration load error:",error);
+    membersNode.innerHTML='<div class="empty-state">Leadership data could not be loaded. Confirm the callable function is deployed and your account has CEO or COO access.</div>';
+    historyNode.replaceChildren();
+  }
+}
+document.getElementById("leadership-search-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const term=document.getElementById("leadership-search-term").value.trim();
+  const button=document.getElementById("leadership-search-button"),results=document.getElementById("leadership-search-results");
+  if(!term)return;
+  button.disabled=true;button.textContent="SEARCHING…";results.innerHTML='<div class="empty-state">Searching approved drivers…</div>';
+  try{
+    const data=await leadershipCall({operation:"searchDrivers",term});
+    results.replaceChildren();
+    const select=document.getElementById("leadership-member");
+    select.innerHTML='<option value="">Choose a search result</option>';
+    (data.drivers||[]).forEach(driver=>{
+      const option=document.createElement("option");option.value=driver.uid;
+      option.textContent=[driver.name,driver.email,driver.driverId].filter(Boolean).join(" · ");
+      option.dataset.name=driver.name||"";select.appendChild(option);
+      results.appendChild(leadershipCard(driver.name||"URF Driver",[
+        "Email: "+(driver.email||"Not recorded"),"Driver ID: "+(driver.driverId||"Not recorded"),
+        "Department: "+(driver.department||"Not assigned")
+      ],"SELECT MEMBER",()=>{select.value=driver.uid;document.getElementById("leadership-assignment-status").textContent="Selected "+(driver.name||"member")+". Choose a role below.";document.getElementById("leadership-role").focus();}));
+    });
+    if(!data.drivers?.length)results.innerHTML='<div class="empty-state">No approved Driver Hub members matched. Only existing driver accounts can be appointed.</div>';
+  }catch(error){console.error(error);results.innerHTML='<div class="empty-state">'+(error.message||"Driver search failed.")+'</div>';}
+  finally{button.disabled=false;button.textContent="SEARCH DRIVERS";}
+});
+document.getElementById("leadership-role").addEventListener("change",event=>{
+  const role=event.target.value,department=document.getElementById("leadership-department");
+  if(role==="trainer")department.value="Training";
+  if(role==="department_manager"&&!department.value)department.value="Operations";
+});
+document.getElementById("leadership-assignment-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const button=document.getElementById("leadership-save-button"),message=document.getElementById("leadership-assignment-status");
+  const uid=document.getElementById("leadership-member").value,role=document.getElementById("leadership-role").value;
+  if(!uid||!role){message.textContent="Search for and select an approved driver, then choose a leadership role.";return;}
+  button.disabled=true;button.textContent="SAVING…";message.textContent="";
+  try{
+    const result=await leadershipCall({operation:"set",uid,role,
+      department:document.getElementById("leadership-department").value,
+      title:document.getElementById("leadership-title").value.trim()});
+    message.textContent=result.message||"Leadership position saved.";
+    event.target.reset();
+    document.getElementById("leadership-member").innerHTML='<option value="">Search and select an approved driver first</option>';
+    document.getElementById("leadership-search-results").replaceChildren();
+    await loadLeadershipAdministration();
+  }catch(error){console.error("Leadership assignment error:",error);message.textContent=error.message||"Unable to save leadership position.";}
+  finally{button.disabled=false;button.textContent="SAVE LEADERSHIP POSITION";}
 });
 
 const showValue = (id, value, fallback) => {
