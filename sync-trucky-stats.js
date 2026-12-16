@@ -78,7 +78,7 @@ async function getDistance(gameId, dates) {
     console.log(`No leaderboard entry found for game ${gameId}.`);
     return {
       distance: 0,
-      unit: "km"
+      unit: gameId === GAMES.ATS ? "mi" : "km"
     };
   }
 
@@ -131,15 +131,14 @@ async function main() {
       getCompletedJobs(GAMES.ETS2, dates)
     ]);
 
-  if (ats.unit !== ets2.unit) {
-    throw new Error(
-      `Distance units do not match: ATS=${ats.unit}, ETS2=${ets2.unit}`
-    );
-  }
+  // Preserve each game's native unit: ATS in miles, ETS2 in kilometres.
+  // Trucky may return either mi or km, so normalize defensively.
+  const toMiles = (value, unit) => unit === "mi" ? value : unit === "km" ? value / 1.609344 : (() => { throw new Error(`Unsupported ATS distance unit: ${unit}`); })();
+  const toKilometres = (value, unit) => unit === "km" ? value : unit === "mi" ? value * 1.609344 : (() => { throw new Error(`Unsupported ETS2 distance unit: ${unit}`); })();
 
-  const unit = ats.unit;
-  const atsDistance = ats.distance;
-  const ets2Distance = ets2.distance;
+  const atsDistance = toMiles(ats.distance, ats.unit);
+  const ets2Distance = toKilometres(ets2.distance, ets2.unit);
+  const totalDistanceKm = atsDistance * 1.609344 + ets2Distance;
 
   const publicStats = {
     source: "Trucky VTC Hub",
@@ -153,8 +152,8 @@ async function main() {
 
     atsDistance,
     ets2Distance,
-    totalDistance: atsDistance + ets2Distance,
-    distanceUnit: unit,
+    totalDistance: totalDistanceKm,
+    distanceUnit: "km",
 
     monthlyJobsATS: atsJobs,
     monthlyJobsETS2: ets2Jobs,
@@ -177,7 +176,9 @@ async function main() {
     drivers: publicStats.activeDrivers,
     atsDistance,
     ets2Distance,
-    unit,
+    atsUnit: "mi",
+    ets2Unit: "km",
+    totalUnit: "km",
     atsJobs,
     ets2Jobs,
     deliveriesCompleted: publicStats.deliveriesCompleted
