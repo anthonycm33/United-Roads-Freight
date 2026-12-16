@@ -57,7 +57,10 @@ async function audit(actor, action, targetUid, details = {}) {
   });
 }
 
-exports.manageLeadership = onCall(async (request) => {
+exports.manageLeadership = onCall({
+  region: "us-central1",
+  serviceAccount: "urf-leadership-runtime@united-roads-freight.iam.gserviceaccount.com"
+}, async (request) => {
   const actor = await requireExecutive(request);
   const data = request.data || {};
   const operation = data.operation;
