@@ -79,7 +79,7 @@ body.authenticated .panel{width:100%;padding:26px}
 <label for="reg-discord">Discord username</label><input id="reg-discord" maxlength="60" required>
 <label for="reg-location">Location (city / state)</label><input id="reg-location" maxlength="100" required>
 <label for="reg-game">Preferred game</label><select id="reg-game" required><option value="">Choose</option><option>American Truck Simulator</option><option>Euro Truck Simulator 2</option><option>Both</option></select>
-<label for="reg-truckersmp">TruckersMP username / ID</label><input id="reg-truckersmp" maxlength="100" required>
+<label for="reg-platform">Preferred driving platform</label><select id="reg-platform" required><option value="">Choose</option><option value="SCS Convoy">SCS Convoy</option><option value="Single-player">Single-player</option><option value="Both">Both (SCS Convoy &amp; Single-player)</option></select>
 <label for="reg-experience">Trucking experience</label><textarea id="reg-experience" rows="3" maxlength="1500" required></textarea>
 <label><input id="reg-terms" type="checkbox" required style="width:auto"> I confirm my information is accurate and understand that my application requires HR approval.</label>
 <button id="register-submit" type="submit">CREATE ACCOUNT & SUBMIT APPLICATION</button>
@@ -341,7 +341,7 @@ document.getElementById("register-form").addEventListener("submit",async event=>
   await addDoc(collection(db,"applications"),{
    uid:createdUser.uid,name,email:address,discord:document.getElementById("reg-discord").value.trim(),
    location:document.getElementById("reg-location").value.trim(),game:document.getElementById("reg-game").value,
-   truckersmp:document.getElementById("reg-truckersmp").value.trim(),
+   drivingPlatform:document.getElementById("reg-platform").value,
    experience:document.getElementById("reg-experience").value.trim(),
    status:"pending",submittedAt:serverTimestamp()
   });
@@ -987,7 +987,7 @@ async function loadApplications() {
       const card=document.createElement("article");card.className="training-record";
       const title=document.createElement("h3");title.textContent=data.name||"Unnamed applicant";card.appendChild(title);
       const details=document.createElement("div");details.className="profile-grid";
-      const fields=[["Email",data.email],["Discord",data.discord],["Location",data.location],["Game",data.game],["TruckersMP",data.truckersmp],["Experience",data.experience]];
+      const fields=[["Email",data.email],["Discord",data.discord],["Location",data.location],["Game",data.game],["Driving platform",data.drivingPlatform],["Experience",data.experience]];
       fields.forEach(([label,value])=>{const item=document.createElement("div");item.className="profile-field";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=safeText(value);item.append(small,strong);details.appendChild(item);});
       card.appendChild(details);
       const notesLabel=document.createElement("label");notesLabel.textContent="HR review notes";
@@ -1007,7 +1007,7 @@ async function loadApplications() {
             const startDate=new Date().toISOString().slice(0,10);
             batch.set(driverRef,{
               authUid:data.uid,name:data.name,email:data.email,discord:data.discord||"",
-              location:data.location||"",game:data.game||"",truckersmp:data.truckersmp||"",
+              location:data.location||"",game:data.game||"",drivingPlatform:data.drivingPlatform||"",
               experience:data.experience||"",rank:"New Driver",status:"Active",
               createdAt:serverTimestamp()
             });
