@@ -1281,39 +1281,53 @@ function makeTrainingCard(record, recordId, canEdit) {
   }
   card.appendChild(roadTestWrap);
 
-  // HR / executive final orientation clearance requires an explicitly approved road test.
-  const orientationDaysComplete=Array.isArray(record.dayChecks)&&record.dayChecks.length>=7&&record.dayChecks.slice(0,7).every(Boolean);
-  const roadTestPassed=String(record.roadTest?.result||"").toUpperCase()==="PASSED"&&Number(record.roadTest?.total)>=80;
-  const supervisorApproved=String(record.roadTest?.approvalStatus||"").toUpperCase()==="APPROVED";
-  if((trainingIsExecutive||trainingIsHR)&&String(record.status||"").trim().toLowerCase()==="passed"&&orientationDaysComplete&&roadTestPassed&&supervisorApproved){
+  // Show final-clearance requirements explicitly so a missing condition is visible.
+  const orientationChecks=Array.isArray(record.dayChecks)?record.dayChecks:[];
+  const orientationDaysComplete=orientationChecks.length>=7&&orientationChecks.slice(0,7).every(Boolean);
+  const roadTestPassed=String(record.roadTest?.result||"").trim().toUpperCase()==="PASSED"&&Number(record.roadTest?.total)>=80;
+  const supervisorApproved=String(record.roadTest?.approvalStatus||"").trim().toUpperCase()==="APPROVED";
+  const trainingPassed=String(record.status||"").trim().toLowerCase()==="passed";
+  if(trainingIsExecutive||trainingIsHR){
     const clearance=document.createElement("section");clearance.className="training-edit-form";
     const clearanceTitle=document.createElement("h3");clearanceTitle.textContent="Final Orientation Clearance";clearance.appendChild(clearanceTitle);
-    const clearanceInfo=document.createElement("p");clearanceInfo.textContent="All seven days are complete, the road test is passed, and supervisor approval is recorded.";clearance.appendChild(clearanceInfo);
-    const issueButton=document.createElement("button");issueButton.type="button";issueButton.textContent="APPROVE ORIENTATION & ASSIGN DRIVER ID";clearance.appendChild(issueButton);
-    const clearanceMessage=document.createElement("p");clearanceMessage.className="status";clearance.appendChild(clearanceMessage);
-    issueButton.addEventListener("click",async()=>{
-      issueButton.disabled=true;issueButton.textContent="PROCESSING…";clearanceMessage.textContent="";
-      try{
-        const driverQuery=query(collection(db,"drivers"),where("authUid","==",record.driverUid));
-        const driverSnap=await getDocs(driverQuery);
-        if(driverSnap.empty)throw new Error("No approved driver profile matches this training record.");
-        const driverDoc=driverSnap.docs[0];const driverData=driverDoc.data();
-        const assignedId=driverData.driverId||driverData.employeeId||("URF-"+driverDoc.id.slice(-8).toUpperCase());
-        const membershipDate=driverData.joinDate||driverData.createdAt||new Date().toISOString().slice(0,10);
-        await updateDoc(driverDoc.ref,{driverId:assignedId,joinDate:membershipDate,orientationStatus:"approved",orientationApprovedBy:currentUser.uid,orientationApprovedAt:serverTimestamp()});
-        // The driver profile keeps the permanent orientation approval details.
-        // Remove the temporary training record only after every clearance requirement is satisfied.
-        await deleteDoc(doc(db,"trainingRecords",recordId));
-        clearanceMessage.textContent="Orientation approved. Driver ID "+assignedId+" is assigned. The completed training record has been removed.";
-        issueButton.textContent="ORIENTATION APPROVED";
-        await loadTraining();
-      }catch(error){
-        console.error("Orientation clearance error:",error);
-        clearanceMessage.textContent="Could not complete clearance: "+(error.message||"Check HR permissions and Firestore rules.");
-        issueButton.disabled=false;issueButton.textContent="APPROVE ORIENTATION & ASSIGN DRIVER ID";
-      }
-    });
-    clearance.appendChild(clearanceMessage);card.appendChild(clearance);
+    const checklist=document.createElement("ul");
+    [
+      ["Training status: Passed",trainingPassed],
+      ["Seven training days completed",orientationDaysComplete],
+      ["Road test: Passed (80/100 or higher)",roadTestPassed],
+      ["Supervisor approval: Approved",supervisorApproved]
+    ].forEach(([label,ok])=>{const li=document.createElement("li");li.textContent=(ok?"✓ ":"✗ ")+label;checklist.appendChild(li);});
+    clearance.appendChild(checklist);
+    const hasRequirements=trainingPassed&&orientationDaysComplete&&roadTestPassed&&supervisorApproved;
+    if(hasRequirements){
+      const clearanceInfo=document.createElement("p");clearanceInfo.textContent="All clearance requirements are met. You can now assign the permanent Driver ID.";clearance.appendChild(clearanceInfo);
+      const issueButton=document.createElement("button");issueButton.type="button";issueButton.textContent="APPROVE ORIENTATION & ASSIGN DRIVER ID";clearance.appendChild(issueButton);
+      const clearanceMessage=document.createElement("p");clearanceMessage.className="status";
+      issueButton.addEventListener("click",async()=>{
+        issueButton.disabled=true;issueButton.textContent="PROCESSING…";clearanceMessage.textContent="";
+        try{
+          const driverQuery=query(collection(db,"drivers"),where("authUid","==",record.driverUid));
+          const driverSnap=await getDocs(driverQuery);
+          if(driverSnap.empty)throw new Error("No approved driver profile matches this training record.");
+          const driverDoc=driverSnap.docs[0];const driverData=driverDoc.data();
+          const assignedId=driverData.driverId||driverData.employeeId||("URF-"+driverDoc.id.slice(-8).toUpperCase());
+          const membershipDate=driverData.joinDate||driverData.createdAt||new Date().toISOString().slice(0,10);
+          await updateDoc(driverDoc.ref,{driverId:assignedId,joinDate:membershipDate,orientationStatus:"approved",orientationApprovedBy:currentUser.uid,orientationApprovedAt:serverTimestamp()});
+          await deleteDoc(doc(db,"trainingRecords",recordId));
+          clearanceMessage.textContent="Orientation approved. Driver ID "+assignedId+" is assigned. The completed training record has been removed.";
+          issueButton.textContent="ORIENTATION APPROVED";
+          await loadTraining();
+        }catch(error){
+          console.error("Orientation clearance error:",error);
+          clearanceMessage.textContent="Could not complete clearance: "+(error.message||"Check HR permissions and Firestore rules.");
+          issueButton.disabled=false;issueButton.textContent="APPROVE ORIENTATION & ASSIGN DRIVER ID";
+        }
+      });
+      clearance.appendChild(clearanceMessage);
+    }else{
+      const hint=document.createElement("p");hint.className="muted";hint.textContent="Complete the items marked ✗ above before final clearance can be approved.";clearance.appendChild(hint);
+    }
+    card.appendChild(clearance);
   }
 
   return card;
