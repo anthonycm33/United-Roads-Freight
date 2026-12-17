@@ -646,6 +646,7 @@ const loginView = document.getElementById('login-view');
 const signedView = document.getElementById('signed-view');
 const setStatus = (message) => status.textContent = message;
 const registerView=document.getElementById("register-view");
+if(new URLSearchParams(window.location.search).get("apply")==="1"){loginView.style.display="none";registerView.style.display="block";document.getElementById("reg-name").focus();}
 document.getElementById("show-register").addEventListener("click",()=>{loginView.style.display="none";registerView.style.display="block";setStatus("");});
 document.getElementById("back-login").addEventListener("click",()=>{registerView.style.display="none";loginView.style.display="block";document.getElementById("register-status").textContent="";});
 document.getElementById("register-form").addEventListener("submit",async event=>{
