@@ -1201,8 +1201,7 @@ function makeTrainingCard(record, recordId, canEdit) {
     const additional=makeRoadField("Additional training required","textarea",roadTest.additionalTraining,1500);
     const decision=makeRoadField("Trainer decision","text",roadTest.trainerDecision,120);
     const signature=makeRoadField("Trainer signature (type full name)","text",roadTest.trainerSignature,120);
-    const supervisor=makeRoadField("Training Supervisor approval (name / pending)","text",roadTest.supervisorApproval,120);
-    [strengths,improvements,additional,decision,signature,supervisor].forEach(x=>roadForm.appendChild(x.label));
+    [strengths,improvements,additional,decision,signature].forEach(x=>roadForm.appendChild(x.label));
     const saveRoad=document.createElement("button");saveRoad.type="submit";saveRoad.textContent="SAVE ROAD TEST EVALUATION";roadForm.appendChild(saveRoad);
     const roadMessage=document.createElement("p");roadMessage.className="status";roadForm.appendChild(roadMessage);
     const dayChecksForRoad=Array.isArray(record.dayChecks)?record.dayChecks:[];
@@ -1225,7 +1224,7 @@ function makeTrainingCard(record, recordId, canEdit) {
         total:calcResult.total,result,strengths:strengths.input.value.trim(),
         improvements:improvements.input.value.trim(),additionalTraining:additional.input.value.trim(),
         trainerDecision:decision.input.value.trim(),trainerSignature:signature.input.value.trim(),
-        supervisorApproval:supervisor.input.value.trim(),submittedAt:new Date().toISOString()
+        approvalStatus:"PENDING",approvalBy:null,approvalName:null,approvalAt:null,approvalNotes:"",submittedAt:new Date().toISOString()
       };
       try{
         await updateDoc(doc(db,"trainingRecords",recordId),{roadTest:payload,lastUpdated:new Date().toISOString()});
@@ -1237,16 +1236,55 @@ function makeTrainingCard(record, recordId, canEdit) {
     roadTestWrap.appendChild(roadForm);
   } else if (roadTest.submittedAt) {
     const detail=document.createElement("p");
-    detail.textContent="Trainer: "+safeText(roadTest.trainerName||record.trainerName)+" · Date: "+safeText(roadTest.testDate)+" · Supervisor approval: "+safeText(roadTest.supervisorApproval);
+    detail.textContent="Trainer: "+safeText(roadTest.trainerName||record.trainerName)+" · Date: "+safeText(roadTest.testDate);
     roadTestWrap.appendChild(detail);
+  }
+  if (roadTest.submittedAt) {
+    const approvalStatus=String(roadTest.approvalStatus||"PENDING").toUpperCase();
+    const approvalInfo=document.createElement("p");
+    approvalInfo.textContent="Supervisor approval: "+approvalStatus+(roadTest.approvalName?" · Reviewed by "+roadTest.approvalName:"");
+    roadTestWrap.appendChild(approvalInfo);
+    if ((trainingIsExecutive||trainingIsHR) && approvalStatus==="PENDING") {
+      const approvalActions=document.createElement("div");
+      approvalActions.className="training-edit-form";
+      const approvalHeading=document.createElement("h4");approvalHeading.textContent="Training Supervisor Review";approvalActions.appendChild(approvalHeading);
+      const approvalNotesLabel=document.createElement("label");approvalNotesLabel.textContent="Review notes (optional)";
+      const approvalNotes=document.createElement("textarea");approvalNotes.rows=2;approvalNotes.maxLength=1000;approvalNotesLabel.appendChild(approvalNotes);approvalActions.appendChild(approvalNotesLabel);
+      const approveButton=document.createElement("button");approveButton.type="button";approveButton.textContent="APPROVE ROAD TEST";
+      const rejectButton=document.createElement("button");rejectButton.type="button";rejectButton.textContent="REJECT ROAD TEST";rejectButton.style.marginLeft="10px";
+      const reviewMessage=document.createElement("p");reviewMessage.className="status";
+      const saveReview=async decision=>{
+        approveButton.disabled=true;rejectButton.disabled=true;reviewMessage.textContent="Saving review…";
+        const reviewerName=currentUser.displayName||currentUser.email||"URF Management";
+        try{
+          await updateDoc(doc(db,"trainingRecords",recordId),{
+            "roadTest.approvalStatus":decision,
+            "roadTest.approvalBy":currentUser.uid,
+            "roadTest.approvalName":reviewerName,
+            "roadTest.approvalAt":new Date().toISOString(),
+            "roadTest.approvalNotes":approvalNotes.value.trim(),
+            lastUpdated:new Date().toISOString()
+          });
+          reviewMessage.textContent="Road test "+decision.toLowerCase()+".";
+          await loadTraining();
+        }catch(error){
+          console.error("Road test approval error:",error);
+          reviewMessage.textContent="Could not save review. Check HR / executive Firestore permissions.";
+          approveButton.disabled=false;rejectButton.disabled=false;
+        }
+      };
+      approveButton.addEventListener("click",()=>saveReview("APPROVED"));
+      rejectButton.addEventListener("click",()=>saveReview("REJECTED"));
+      approvalActions.append(approveButton,rejectButton,reviewMessage);
+      roadTestWrap.appendChild(approvalActions);
+    }
   }
   card.appendChild(roadTestWrap);
 
-  // HR / executive final orientation clearance: issue a permanent ID only after
-  // all seven days, a passing road test, and named supervisor approval.
+  // HR / executive final orientation clearance requires an explicitly approved road test.
   const orientationDaysComplete=Array.isArray(record.dayChecks)&&record.dayChecks.length>=7&&record.dayChecks.slice(0,7).every(Boolean);
   const roadTestPassed=String(record.roadTest?.result||"").toUpperCase()==="PASSED"&&Number(record.roadTest?.total)>=80;
-  const supervisorApproved=!!String(record.roadTest?.supervisorApproval||"").trim()&&!/pending/i.test(String(record.roadTest?.supervisorApproval||""));
+  const supervisorApproved=String(record.roadTest?.approvalStatus||"").toUpperCase()==="APPROVED";
   if((trainingIsExecutive||trainingIsHR)&&record.status==="passed"&&orientationDaysComplete&&roadTestPassed&&supervisorApproved){
     const clearance=document.createElement("section");clearance.className="training-edit-form";
     const clearanceTitle=document.createElement("h3");clearanceTitle.textContent="Final Orientation Clearance";clearance.appendChild(clearanceTitle);
