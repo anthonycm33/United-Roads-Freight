@@ -1176,7 +1176,7 @@ function makeTrainingCard(record, recordId, canEdit) {
       section.items.forEach((item,itemIndex)=>{
         const label=document.createElement("label"); label.textContent=item[0]+" (0–"+item[1]+")";
         const input=document.createElement("input"); input.type="number"; input.min="0"; input.max=String(item[1]); input.step="1";
-        const saved=roadTest.scores?.[sectionIndex]?.[itemIndex];
+        const saved=Array.isArray(roadTest.scores?.[sectionIndex]) ? roadTest.scores[sectionIndex][itemIndex] : roadTest.scores?.[section.name]?.[itemIndex];
         input.value=saved==null?"":String(saved); input.required=true;
         label.appendChild(input); roadForm.appendChild(label); scoreInputs.push({input,max:item[1],sectionIndex});
       });
@@ -1214,7 +1214,7 @@ function makeTrainingCard(record, recordId, canEdit) {
       if(!daysComplete){roadMessage.textContent="The seven-day checklist must be completed first.";return;}
       if(!signature.input.value.trim()){roadMessage.textContent="Trainer signature is required.";return;}
       saveRoad.disabled=true;saveRoad.textContent="SAVING…";
-      const scores=sections.map((section,sectionIndex)=>scoreInputs.filter(x=>x.sectionIndex===sectionIndex).map(x=>Number(x.input.value)));
+      const scores={}; sections.forEach((section,sectionIndex)=>{scores[section.name]=scoreInputs.filter(x=>x.sectionIndex===sectionIndex).map(x=>Number(x.input.value));});
       const result=calcResult.total>=80?"PASSED":calcResult.total>=70?"RETEST REQUIRED":"FAILED";
       const payload={
         driverName:record.driverName||"",discordUsername:discordField.input.value.trim(),
