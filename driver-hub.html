@@ -1263,9 +1263,12 @@ function makeTrainingCard(record, recordId, canEdit) {
         const assignedId=driverData.driverId||driverData.employeeId||("URF-"+driverDoc.id.slice(-8).toUpperCase());
         const membershipDate=driverData.joinDate||driverData.createdAt||new Date().toISOString().slice(0,10);
         await updateDoc(driverDoc.ref,{driverId:assignedId,joinDate:membershipDate,orientationStatus:"approved",orientationApprovedBy:currentUser.uid,orientationApprovedAt:serverTimestamp()});
-        await updateDoc(doc(db,"trainingRecords",recordId),{orientationCleared:true,orientationClearedBy:currentUser.uid,orientationClearedAt:new Date().toISOString(),lastUpdated:new Date().toISOString()});
-        clearanceMessage.textContent="Orientation approved. Driver ID "+assignedId+" is now assigned.";
+        // The driver profile keeps the permanent orientation approval details.
+        // Remove the temporary training record only after every clearance requirement is satisfied.
+        await deleteDoc(doc(db,"trainingRecords",recordId));
+        clearanceMessage.textContent="Orientation approved. Driver ID "+assignedId+" is assigned. The completed training record has been removed.";
         issueButton.textContent="ORIENTATION APPROVED";
+        await loadTraining();
       }catch(error){
         console.error("Orientation clearance error:",error);
         clearanceMessage.textContent="Could not complete clearance: "+(error.message||"Check HR permissions and Firestore rules.");
