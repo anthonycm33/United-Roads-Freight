@@ -1547,7 +1547,7 @@ async function loadTraining() {
     const managementSummary=document.getElementById("training-management-summary");
     if(trainingIsExecutive||trainingIsHR||trainingIsTrainer){
       managementSummary.style.display="block";
-      const statuses=records.map(x=>(x.data.status||"not_started").toLowerCase());
+      const statuses=records.map(x=>String(x.data.status||"not_started").trim().toLowerCase().replace(/[\\s-]+/g,"_"));
       const count=values=>statuses.filter(status=>values.includes(status)).length;
       document.getElementById("training-count-total").textContent=records.length;
       document.getElementById("training-count-not-started").textContent=count(["not_started"]);
