@@ -1159,6 +1159,39 @@ function makeTrainingCard(record, recordId, canEdit) {
   }
   card.appendChild(roadTestWrap);
 
+  // HR / executive final orientation clearance: issue a permanent ID only after
+  // all seven days, a passing road test, and named supervisor approval.
+  const orientationDaysComplete=Array.isArray(record.dayChecks)&&record.dayChecks.length>=7&&record.dayChecks.slice(0,7).every(Boolean);
+  const roadTestPassed=String(record.roadTest?.result||"").toUpperCase()==="PASSED"&&Number(record.roadTest?.total)>=80;
+  const supervisorApproved=!!String(record.roadTest?.supervisorApproval||"").trim()&&!/pending/i.test(String(record.roadTest?.supervisorApproval||""));
+  if((trainingIsExecutive||trainingIsHR)&&record.status==="passed"&&orientationDaysComplete&&roadTestPassed&&supervisorApproved){
+    const clearance=document.createElement("section");clearance.className="training-edit-form";
+    const clearanceTitle=document.createElement("h3");clearanceTitle.textContent="Final Orientation Clearance";clearance.appendChild(clearanceTitle);
+    const clearanceInfo=document.createElement("p");clearanceInfo.textContent="All seven days are complete, the road test is passed, and supervisor approval is recorded.";clearance.appendChild(clearanceInfo);
+    const issueButton=document.createElement("button");issueButton.type="button";issueButton.textContent="APPROVE ORIENTATION & ASSIGN DRIVER ID";clearance.appendChild(issueButton);
+    const clearanceMessage=document.createElement("p");clearanceMessage.className="status";clearance.appendChild(clearanceMessage);
+    issueButton.addEventListener("click",async()=>{
+      issueButton.disabled=true;issueButton.textContent="PROCESSING…";clearanceMessage.textContent="";
+      try{
+        const driverQuery=query(collection(db,"drivers"),where("authUid","==",record.driverUid));
+        const driverSnap=await getDocs(driverQuery);
+        if(driverSnap.empty)throw new Error("No approved driver profile matches this training record.");
+        const driverDoc=driverSnap.docs[0];const driverData=driverDoc.data();
+        const assignedId=driverData.driverId||driverData.employeeId||("URF-"+driverDoc.id.slice(-8).toUpperCase());
+        const membershipDate=driverData.joinDate||driverData.createdAt||new Date().toISOString().slice(0,10);
+        await updateDoc(driverDoc.ref,{driverId:assignedId,joinDate:membershipDate,orientationStatus:"approved",orientationApprovedBy:currentUser.uid,orientationApprovedAt:serverTimestamp()});
+        await updateDoc(doc(db,"trainingRecords",recordId),{orientationCleared:true,orientationClearedBy:currentUser.uid,orientationClearedAt:new Date().toISOString(),lastUpdated:new Date().toISOString()});
+        clearanceMessage.textContent="Orientation approved. Driver ID "+assignedId+" is now assigned.";
+        issueButton.textContent="ORIENTATION APPROVED";
+      }catch(error){
+        console.error("Orientation clearance error:",error);
+        clearanceMessage.textContent="Could not complete clearance: "+(error.message||"Check HR permissions and Firestore rules.");
+        issueButton.disabled=false;issueButton.textContent="APPROVE ORIENTATION & ASSIGN DRIVER ID";
+      }
+    });
+    clearance.appendChild(clearanceMessage);card.appendChild(clearance);
+  }
+
   return card;
 }
 async function loadDriverManagement() {
