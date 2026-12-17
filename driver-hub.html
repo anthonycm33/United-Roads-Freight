@@ -55,6 +55,15 @@ body.authenticated .panel{width:100%;padding:26px}
 #leave-request-form textarea::placeholder { color: #aebed1; opacity: 1; }
 #leave-request-form textarea:focus { outline: 2px solid #3989e6; border-color: #3989e6 !important; }
 #leave-request-form select { box-sizing: border-box; width: 100%; max-width: 100%; }
+
+/* Refined URF overview dashboard */
+.overview-hero{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:30px 32px;margin:18px 0 22px;border:1px solid #2d4a6b;border-radius:14px;background:linear-gradient(112deg,#142b46 0%,#10233a 55%,#0b192a 100%)}
+.overview-hero h2{font-size:clamp(25px,4vw,36px);line-height:1.15;margin:8px 0}.overview-hero p{color:#c5d1df;margin:0;max-width:560px}.overview-hero-mark{font-size:clamp(38px,7vw,66px);font-weight:900;letter-spacing:-5px;color:rgba(143,196,255,.16);border:3px solid rgba(143,196,255,.17);border-radius:12px;padding:4px 15px;transform:skew(-7deg)}
+.overview-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:0 0 18px}.overview-stat{min-width:0;padding:17px;background:linear-gradient(150deg,#12243a,#0b1a2b);border:1px solid #2b425d;border-radius:11px;box-shadow:0 8px 24px rgba(0,0,0,.12)}.overview-stat-icon{font-size:21px;display:block;margin-bottom:9px}.overview-stat small{display:block;color:#8fbef0;font-size:10px;font-weight:800;letter-spacing:1.1px}.overview-stat>strong{display:block;font-size:17px;line-height:1.3;margin:7px 0;overflow-wrap:anywhere}.overview-stat-note{display:block;color:var(--muted);font-size:12px;overflow-wrap:anywhere}.overview-stat button{margin-top:12px;padding:9px 10px;font-size:11px}
+.overview-lower-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,1fr);gap:14px}.overview-announcement,.overview-actions{margin:0}.overview-card-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.overview-card-heading h3,.overview-actions h3{font-size:18px;margin:4px 0 14px}.overview-live-label{font-size:9px;letter-spacing:1px;color:#a9d1ff;border:1px solid #345b82;border-radius:20px;padding:5px 9px;white-space:nowrap}.overview-actions button{margin-top:9px}.overview-driver-details{border-top:1px solid var(--line);margin-top:17px;padding-top:12px}.overview-driver-details strong{font-size:10px;letter-spacing:1px;color:#8fbef0}.overview-driver-details p{margin:5px 0}
+@media(max-width:900px){.overview-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.overview-lower-grid{grid-template-columns:1fr}}
+@media(max-width:520px){.overview-hero{padding:22px 19px}.overview-hero-mark{display:none}.overview-stats{gap:9px}.overview-stat{padding:13px}.overview-stat>strong{font-size:15px}.overview-card-heading{align-items:flex-start}}
+
 </style>
 </head>
 <body>
@@ -130,15 +139,20 @@ body.authenticated .panel{width:100%;padding:26px}
     <button type="button" data-view="staff-resources" id="staff-resources-nav" style="display:none">Staff Resources</button>
   </nav>
   <section id="view-overview" class="dash-section active">
-    <div class="eyebrow">Member overview</div><h2>Welcome to your Driver Hub</h2>
-    <div class="dash-grid">
-      <article class="dash-card"><h3>🚛 Driver Profile</h3><p id="overview-rank">Rank: Awaiting profile</p><p id="overview-status">Status: Awaiting profile</p><p id="overview-department">Department: Not assigned</p><p id="overview-truck">Assigned truck: Not recorded</p><p id="overview-driver-id">Driver ID: Not assigned</p></article>
-      <article class="dash-card"><h3>🎓 Training Progress</h3><p id="overview-training">Checking your training record…</p><div class="progress-track" aria-label="Training progress"><div class="progress-fill" id="overview-training-bar" style="width:0%"></div></div><p id="overview-training-progress" class="muted">Progress: —</p></article>
-      <article class="dash-card"><h3>📅 Next Company Event</h3><p id="overview-next-event">Loading upcoming events…</p><p id="overview-next-event-meta" class="muted"></p><button type="button" class="secondary" id="overview-events-link">VIEW EVENTS</button></article>
-      <article class="dash-card"><h3>🏅 Membership</h3><p id="overview-member-since">Member since: Not available</p><p id="overview-member-tenure" class="muted">Welcome to United Roads Freight.</p><button type="button" class="secondary" id="overview-profile-link">VIEW MY PROFILE</button></article>
-      <article class="dash-card"><h3>⚡ Quick Actions</h3><p>Submit a request or check your company information.</p><button type="button" class="secondary" id="overview-leave-link">REQUEST TIME OFF</button><button type="button" class="secondary" id="overview-promotion-link">REQUEST A PROMOTION</button></article>
+    <div class="overview-hero">
+      <div><div class="eyebrow">UNITED ROADS FREIGHT · DRIVER PORTAL</div><h2>Welcome back, <span id="overview-welcome-name">Driver</span>.</h2><p>Your company information, progress and latest updates — all in one place.</p></div>
+      <div class="overview-hero-mark">URF</div>
     </div>
-    <div class="dash-card" id="overview-latest-announcement"><h3>📢 Latest Company Announcement</h3><div id="overview-announcement-content"><p class="muted">Loading the latest company announcement…</p></div><button type="button" class="secondary" id="overview-announcements-link">VIEW ALL ANNOUNCEMENTS</button></div>
+    <div class="overview-stats">
+      <article class="overview-stat"><span class="overview-stat-icon">🚛</span><small>DRIVER STATUS</small><strong id="overview-status">Awaiting profile</strong><span id="overview-rank" class="overview-stat-note">Rank: Awaiting profile</span></article>
+      <article class="overview-stat"><span class="overview-stat-icon">🎓</span><small>TRAINING PROGRESS</small><strong id="overview-training">Checking record…</strong><div class="progress-track"><div class="progress-fill" id="overview-training-bar" style="width:0%"></div></div><span id="overview-training-progress" class="overview-stat-note">Progress: —</span></article>
+      <article class="overview-stat"><span class="overview-stat-icon">📅</span><small>NEXT COMPANY EVENT</small><strong id="overview-next-event">Loading events…</strong><span id="overview-next-event-meta" class="overview-stat-note"></span><button type="button" class="secondary" id="overview-events-link">VIEW EVENTS</button></article>
+      <article class="overview-stat"><span class="overview-stat-icon">🏅</span><small>MEMBERSHIP</small><strong id="overview-member-tenure">Welcome to URF</strong><span id="overview-member-since" class="overview-stat-note">Member since: Not available</span><button type="button" class="secondary" id="overview-profile-link">MY PROFILE</button></article>
+    </div>
+    <div class="overview-lower-grid">
+      <article class="dash-card overview-announcement" id="overview-latest-announcement"><div class="overview-card-heading"><div><div class="eyebrow">STAY INFORMED</div><h3>📢 Latest Company Announcement</h3></div><span class="overview-live-label">COMPANY NEWS</span></div><div id="overview-announcement-content"><p class="muted">Loading the latest company announcement…</p></div><button type="button" class="secondary" id="overview-announcements-link">VIEW ALL ANNOUNCEMENTS</button></article>
+      <article class="dash-card overview-actions"><div class="eyebrow">DRIVER SERVICES</div><h3>⚡ Quick Actions</h3><p class="muted">Common driver requests, just a click away.</p><button type="button" class="secondary" id="overview-leave-link">REQUEST TIME OFF</button><button type="button" class="secondary" id="overview-promotion-link">REQUEST A PROMOTION</button><div class="overview-driver-details"><strong>YOUR COMPANY DETAILS</strong><p id="overview-department">Department: Not assigned</p><p id="overview-truck">Assigned truck: Not recorded</p><p id="overview-driver-id">Driver ID: Not assigned</p></div></article>
+    </div>
   </section>
   <section id="view-profile" class="dash-section">
     <div class="eyebrow">Personal information</div><h2>My Driver Profile</h2>
@@ -1746,6 +1760,7 @@ document.getElementById("member-profile-form").addEventListener("submit", async 
     await updateDoc(currentDriverRef, updates);
     currentDriverData = {...currentDriverData, ...updates};
     showValue("signed-email", name, "URF Driver");
+    showValue("overview-welcome-name", name, "Driver");
     showValue("profile-name", name, "Not linked");
     saveStatus.textContent = "Your personal details have been saved.";
   } catch (error) {
