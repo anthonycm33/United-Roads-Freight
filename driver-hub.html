@@ -1491,6 +1491,29 @@ async function setupIncidentDisciplinePanel() {
         const reporter=document.createElement("p");reporter.textContent="Reported by "+(data.reporterName||"URF Management")+" · "+formatManagementDate(data.submittedAt);
         const details=document.createElement("p");details.textContent=data.details||"No details provided.";
         card.append(heading,meta,reporter,details);
+        if(canReview) {
+          const deleteButton=document.createElement("button");
+          deleteButton.type="button";
+          deleteButton.className="secondary";
+          deleteButton.textContent="DELETE INCIDENT REPORT";
+          deleteButton.style.marginTop="10px";
+          deleteButton.addEventListener("click",async()=>{
+            const confirmed=confirm("Permanently delete this incident report for "+(data.driverName||"this driver")+"? This cannot be undone. Any separate disciplinary record will remain unchanged.");
+            if(!confirmed)return;
+            deleteButton.disabled=true;deleteButton.textContent="DELETING…";
+            try {
+              await deleteDoc(doc(db,"incidentReports",id));
+              await loadIncidentReports();
+            } catch(error) {
+              console.error("Incident report deletion error:",error);
+              deleteButton.disabled=false;deleteButton.textContent="DELETE INCIDENT REPORT";
+              alert(error.code==="permission-denied"
+                ?"Deletion blocked by Firestore rules. Update the incidentReports delete rule to allow authorized reviewers."
+                :"Unable to delete this incident report. Please try again.");
+            }
+          });
+          card.appendChild(deleteButton);
+        }
         if(canReview && data.status!=="Reviewed" && data.status!=="Action Issued") {
           const reviewButton=document.createElement("button");reviewButton.type="button";reviewButton.className="secondary";reviewButton.textContent="MARK AS REVIEWED";
           reviewButton.addEventListener("click",async()=>{
