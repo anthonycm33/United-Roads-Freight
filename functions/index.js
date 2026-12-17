@@ -48,6 +48,17 @@ async function requireExecutive(request) {
   return { uid: request.auth.uid, role };
 }
 
+
+async function requireHROrExecutive(request) {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to continue.");
+  const snap = await db.collection("leadership").doc(request.auth.uid).get();
+  const role = snap.exists ? snap.get("role") : null;
+  if (!["admin", "coo", "hr", "chro", "director_operations", "operations_manager"].includes(role)) {
+    throw new HttpsError("permission-denied", "HR or executive access is required.");
+  }
+  return { uid: request.auth.uid, role };
+}
+
 async function audit(actor, action, targetUid, details = {}) {
   await db.collection("leadershipAudit").add({
     actorUid: actor.uid,
@@ -65,9 +76,46 @@ exports.manageLeadership = onCall({
   serviceAccount: "urf-leadership-runtime@united-roads-freight.iam.gserviceaccount.com"
 }, async (request) => {
   try {
-  const actor = await requireExecutive(request);
   const data = request.data || {};
   const operation = data.operation;
+  if (operation === "findTrainerCandidates") {
+    const actor = await requireHROrExecutive(request);
+    const term = cleanString(data.term, "Search term", 80).toLowerCase();
+    const snap = await db.collection("drivers").get();
+    const drivers = [];
+    for (const doc of snap.docs) {
+      const d = doc.data(), uid = d.authUid;
+      if (!uid) continue;
+      const current = await db.collection("leadership").doc(uid).get();
+      const currentRole = current.exists ? current.get("role") : "";
+      if (current.exists && currentRole !== "trainer") continue;
+      const haystack = [d.name,d.displayName,d.email,d.driverId,d.employeeId].filter(Boolean).join(" ").toLowerCase();
+      if (haystack.includes(term)) drivers.push({uid,name:d.name||d.displayName||"URF Driver",email:d.email||"",driverId:d.driverId||d.employeeId||""});
+      if (drivers.length >= 25) break;
+    }
+    return { drivers };
+  }
+  if (operation === "appointTrainer") {
+    const actor = await requireHROrExecutive(request);
+    const uid = cleanString(data.uid, "Driver UID", 128);
+    const driverSnap = await db.collection("drivers").where("authUid", "==", uid).limit(1).get();
+    if (driverSnap.empty) throw new HttpsError("not-found", "Select an existing approved Driver Hub member.");
+    const ref = db.collection("leadership").doc(uid);
+    const existing = await ref.get();
+    if (existing.exists && existing.get("role") !== "trainer") {
+      throw new HttpsError("failed-precondition", "This member already has another leadership role. Update it through Executive Administration instead.");
+    }
+    const driver = driverSnap.docs[0].data();
+    await ref.set({
+      role:"trainer", department:"Training", title:"Trainer",
+      name:driver.name||driver.displayName||"", email:driver.email||"",
+      updatedAt:FieldValue.serverTimestamp(), updatedBy:actor.uid,
+      ...(existing.exists ? {} : {createdAt:FieldValue.serverTimestamp()})
+    }, {merge:true});
+    await audit(actor, existing.exists ? "updated" : "appointed", uid, {role:"trainer",department:"Training"});
+    return {success:true,message:"Trainer access granted. They are now available in the trainer list."};
+  }
+  const actor = await requireExecutive(request);
 
   if (operation === "list") {
     const [leadershipSnap, auditSnap, driversSnap] = await Promise.all([
