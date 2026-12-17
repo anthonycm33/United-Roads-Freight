@@ -1448,6 +1448,61 @@ async function loadDriverManagement() {
         }
         card.appendChild(performance);
 
+        const historySection=document.createElement("section");
+        historySection.className="training-edit-form";
+        const historyTitle=document.createElement("h4");
+        historyTitle.textContent="Driver Activity History";
+        historySection.appendChild(historyTitle);
+        const historyItems=Array.isArray(d.activityHistory)?[...d.activityHistory].sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))):[];
+        if(historyItems.length){
+          const historyList=document.createElement("div");historyList.className="training-records";
+          historyItems.slice(0,10).forEach(entry=>{
+            const row=document.createElement("div");row.className="profile-field";
+            const heading=document.createElement("strong");heading.textContent=(entry.type||"Activity")+" · "+(entry.date||"Date not recorded");
+            const detail=document.createElement("p");detail.textContent=entry.notes||"No details provided.";
+            const author=document.createElement("small");author.textContent="Recorded by "+(entry.recordedByName||"URF Management");
+            row.append(heading,detail,author);historyList.appendChild(row);
+          });
+          historySection.appendChild(historyList);
+        }else{
+          const empty=document.createElement("p");empty.className="muted";empty.textContent="No activity has been recorded for this driver yet.";historySection.appendChild(empty);
+        }
+        if(canManageCompanyWide){
+          const activityForm=document.createElement("form");activityForm.className="profile-grid";
+          const typeLabel=document.createElement("label");typeLabel.className="profile-field";typeLabel.textContent="Activity type";
+          const typeSelect=document.createElement("select");
+          [["Coaching","Coaching"],["Commendation","Commendation"],["Warning","Warning"],["Safety concern","Safety concern"],["Attendance","Attendance"],["Other","Other"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;typeSelect.appendChild(o);});
+          typeLabel.appendChild(typeSelect);
+          const dateLabel=document.createElement("label");dateLabel.className="profile-field";dateLabel.textContent="Date";
+          const dateInput=document.createElement("input");dateInput.type="date";dateInput.value=new Date().toISOString().slice(0,10);dateLabel.appendChild(dateInput);
+          const noteLabel=document.createElement("label");noteLabel.className="profile-field";noteLabel.style.gridColumn="1/-1";noteLabel.textContent="Activity details";
+          const noteInput=document.createElement("textarea");noteInput.rows=3;noteInput.maxLength=1500;noteInput.required=true;noteInput.placeholder="Enter factual details and any agreed follow-up…";noteLabel.appendChild(noteInput);
+          const addActivity=document.createElement("button");addActivity.type="submit";addActivity.textContent="ADD ACTIVITY RECORD";
+          const activityStatus=document.createElement("p");activityStatus.className="status";activityStatus.style.gridColumn="1/-1";
+          activityForm.append(typeLabel,dateLabel,noteLabel,addActivity,activityStatus);
+          activityForm.addEventListener("submit",async event=>{
+            event.preventDefault();const note=noteInput.value.trim();if(!note)return;
+            addActivity.disabled=true;addActivity.textContent="SAVING…";activityStatus.textContent="";
+            const entry={type:typeSelect.value,date:dateInput.value,notes:note,recordedBy:currentUser.uid,recordedByName:currentUser.displayName||currentUser.email||"URF Management",createdAt:new Date().toISOString()};
+            try{
+              const updatedHistory=[...(Array.isArray(item.data.activityHistory)?item.data.activityHistory:[]),entry];
+              await updateDoc(item.ref,{activityHistory:updatedHistory});
+              item.data={...item.data,activityHistory:updatedHistory};
+              activityStatus.textContent="Activity record added.";
+              noteInput.value="";
+              const newRow=document.createElement("div");newRow.className="profile-field";
+              const newHeading=document.createElement("strong");newHeading.textContent=entry.type+" · "+entry.date;
+              const newDetail=document.createElement("p");newDetail.textContent=entry.notes;
+              const newAuthor=document.createElement("small");newAuthor.textContent="Recorded by "+entry.recordedByName;
+              newRow.append(newHeading,newDetail,newAuthor);
+              historySection.querySelector(".training-records")?.prepend(newRow);
+            }catch(error){console.error("Driver activity save error:",error);activityStatus.textContent="Could not save activity. Check Firestore permissions.";}
+            finally{addActivity.disabled=false;addActivity.textContent="ADD ACTIVITY RECORD";}
+          });
+          historySection.appendChild(activityForm);
+        }
+        card.appendChild(historySection);
+
         const edit = document.createElement("form");
         edit.className = "profile-grid";
         const driverIdLabel=document.createElement("label");
