@@ -268,7 +268,17 @@ body.authenticated .panel{width:100%;padding:26px}
       <p id="leave-review-status" class="status" role="status" aria-live="polite"></p>
     </div>
   </section>
-  <section id="view-announcements" class="dash-section"><div class="eyebrow">Company news</div><h2>Announcements</h2><div class="empty-state">Company announcements will appear here when the announcements feed is connected.</div></section>
+  <section id="view-announcements" class="dash-section">
+<div class="eyebrow">Company news</div><h2>Announcements</h2>
+<div id="announcement-management" class="dash-card" style="display:none;margin:16px 0"><h3 id="announcement-form-heading">Publish a Company Announcement</h3>
+<form id="announcement-form"><input type="hidden" id="announcement-edit-id">
+<label for="announcement-title">Announcement title</label><input id="announcement-title" maxlength="120" required>
+<label for="announcement-category">Category</label><select id="announcement-category"><option>Company News</option><option>Convoy Notice</option><option>Recruitment</option><option>Policy Update</option><option>Community Update</option></select>
+<label for="announcement-body">Announcement</label><textarea id="announcement-body" required maxlength="5000" placeholder="Write the official company announcement..."></textarea>
+<label for="announcement-status">Status</label><select id="announcement-status"><option value="Published">Publish now</option><option value="Draft">Save as draft</option></select>
+<button id="announcement-save" type="submit">PUBLISH ANNOUNCEMENT</button><button id="announcement-cancel" class="secondary" type="button" style="display:none">CANCEL EDIT</button></form>
+<p id="announcement-form-status" class="status" role="status"></p></div>
+<div id="announcement-feed" class="training-records"><div class="empty-state">Loading company announcements…</div></div></section>
     <section id="view-drivers" class="dash-section">
     <div class="eyebrow" id="drivers-management-eyebrow">Management</div><h2 id="drivers-management-title">Driver Management</h2>
     <p class="muted" id="drivers-management-description">Manage driver records according to your assigned permissions.</p>
@@ -1134,6 +1144,8 @@ async function setupTraining(user) {
       (role==="department_manager" && currentLeadership?.department==="Public Relations");
     document.getElementById("event-management").style.display=canManageCompanyEvents?"block":"none";
     await loadCompanyEvents();
+    await loadCompanyAnnouncements();
+    document.getElementById("announcement-management").style.display=canManageCompanyEvents?"block":"none";
     trainingIsExecutive=["admin","coo"].includes(role);
     if(trainingIsExecutive){
       document.getElementById("leadership-nav").style.display="inline-block";
@@ -1352,6 +1364,34 @@ document.getElementById("member-profile-form").addEventListener("submit", async 
   }
 });
 
+
+
+function announcementCard(id,data,editable){
+ const card=document.createElement("article");card.className="training-record";
+ const title=document.createElement("h3");title.textContent=data.title||"Company Announcement";card.appendChild(title);
+ const meta=document.createElement("p");meta.className="muted";meta.textContent=(data.category||"Company News")+" · "+(data.status||"Published");card.appendChild(meta);
+ const body=document.createElement("p");body.textContent=data.body||"";body.style.whiteSpace="pre-wrap";card.appendChild(body);
+ if(editable){const edit=document.createElement("button");edit.type="button";edit.className="secondary";edit.textContent="EDIT ANNOUNCEMENT";edit.onclick=()=>{document.getElementById("announcement-edit-id").value=id;for(const key of ["title","category","body","status"])document.getElementById("announcement-"+key).value=data[key]||"";document.getElementById("announcement-form-heading").textContent="Edit Company Announcement";document.getElementById("announcement-save").textContent="SAVE CHANGES";document.getElementById("announcement-cancel").style.display="block";};card.appendChild(edit);
+ const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="DELETE ANNOUNCEMENT";remove.onclick=async()=>{if(!confirm("Delete this announcement permanently?"))return;try{await deleteDoc(doc(db,"companyAnnouncements",id));await loadCompanyAnnouncements();}catch(e){alert("Unable to delete announcement. Check Firestore permissions.");}};card.appendChild(remove);}
+ return card;
+}
+async function loadCompanyAnnouncements(){
+ const feed=document.getElementById("announcement-feed");feed.replaceChildren();
+ try{const snap=await getDocs(collection(db,"companyAnnouncements"));const records=snap.docs.map(d=>({id:d.id,data:d.data()})).sort((a,b)=>(b.data.createdAt?.toMillis?.()||0)-(a.data.createdAt?.toMillis?.()||0));
+ const visible=records.filter(x=>x.data.status==="Published"||canManageCompanyEvents);
+ if(!visible.length){feed.innerHTML='<div class="empty-state">No company announcements have been published yet.</div>';return;}
+ visible.forEach(x=>feed.appendChild(announcementCard(x.id,x.data,canManageCompanyEvents)));
+ }catch(e){console.error("Announcement load error:",e);feed.innerHTML='<div class="empty-state">Announcements could not be loaded. Firestore permissions need to be configured for companyAnnouncements.</div>';}
+}
+document.getElementById("announcement-form").addEventListener("submit",async event=>{
+ event.preventDefault();if(!canManageCompanyEvents)return;const status=document.getElementById("announcement-form-status"),button=document.getElementById("announcement-save");
+ const value=id=>document.getElementById("announcement-"+id).value.trim();const data={title:value("title"),category:value("category"),body:value("body"),status:value("status"),updatedAt:serverTimestamp(),updatedBy:currentUser.uid};
+ button.disabled=true;status.textContent="Saving announcement…";
+ try{const id=value("edit-id");if(id)await updateDoc(doc(db,"companyAnnouncements",id),data);else await addDoc(collection(db,"companyAnnouncements"),{...data,createdAt:serverTimestamp(),createdBy:currentUser.uid});
+ event.target.reset();document.getElementById("announcement-edit-id").value="";document.getElementById("announcement-form-heading").textContent="Publish a Company Announcement";document.getElementById("announcement-save").textContent="PUBLISH ANNOUNCEMENT";document.getElementById("announcement-cancel").style.display="none";status.textContent="Announcement saved.";await loadCompanyAnnouncements();
+ }catch(e){console.error("Announcement save error:",e);status.textContent="Could not save announcement. Firestore permissions may need updating.";}finally{button.disabled=false;}
+});
+document.getElementById("announcement-cancel").addEventListener("click",()=>{document.getElementById("announcement-form").reset();document.getElementById("announcement-edit-id").value="";document.getElementById("announcement-form-heading").textContent="Publish a Company Announcement";document.getElementById("announcement-save").textContent="PUBLISH ANNOUNCEMENT";document.getElementById("announcement-cancel").style.display="none";});
 
 function resetEventForm(){
   document.getElementById("event-form").reset();
