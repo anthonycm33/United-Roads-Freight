@@ -382,6 +382,28 @@ body.authenticated .panel{width:100%;padding:26px}
     <p class="muted" id="drivers-management-description">Manage driver records according to your assigned permissions.</p>
     <label for="driver-management-search">Search drivers</label>
     <input id="driver-management-search" type="search" placeholder="Search by name, email, department, or driver ID">
+    <section id="discipline-management-panel" class="dash-card" style="display:none;margin:18px 0">
+      <h3>Incident Reporting &amp; Disciplinary Management</h3>
+      <p class="muted">Managers and Operations may submit incident reports. Formal disciplinary actions are restricted to HR, CHRO, CEO, and COO.</p>
+      <form id="incident-report-form" class="training-edit-form">
+        <label for="incident-driver">Driver involved</label>
+        <select id="incident-driver" required><option value="">Loading approved drivers…</option></select>
+        <label for="incident-date">Incident date</label>
+        <input id="incident-date" type="date" required>
+        <label for="incident-category">Incident category</label>
+        <select id="incident-category" required>
+          <option value="">Select a category</option><option>Safety concern</option><option>Driving conduct</option><option>Attendance</option><option>Company policy</option><option>Communication</option><option>Customer concern</option><option>Other</option>
+        </select>
+        <label for="incident-details">Incident details</label>
+        <textarea id="incident-details" rows="4" maxlength="3000" required placeholder="Describe what happened, including relevant facts and any action already taken."></textarea>
+        <button id="incident-submit" type="submit">SUBMIT INCIDENT REPORT</button>
+        <p id="incident-report-status" class="status" role="status"></p>
+      </form>
+      <h3 style="margin-top:24px">Incident Reports</h3>
+      <div id="incident-report-list" class="training-records"><div class="empty-state">Loading incident reports…</div></div>
+      <h3 style="margin-top:24px">Formal Disciplinary Records</h3>
+      <div id="disciplinary-record-list" class="training-records"><div class="empty-state">Loading disciplinary records…</div></div>
+    </section>
     <div id="driver-management-list" class="training-records"><div class="empty-state">Loading driver records…</div></div>
   </section>
 <section id="view-applications" class="dash-section">
@@ -1364,6 +1386,209 @@ function makeTrainingCard(record, recordId, canEdit) {
 
   return card;
 }
+function canSubmitIncidentReports() {
+  const role=currentLeadership?.role||"";
+  return trainingIsExecutive
+    || ["hr","chro","director_operations","operations_manager"].includes(role)
+    || (role==="department_manager" && !!currentLeadership?.department);
+}
+function canIssueFormalDiscipline() {
+  return trainingIsExecutive || ["hr","chro"].includes(currentLeadership?.role||"");
+}
+function formatManagementDate(value) {
+  if(!value) return "Not recorded";
+  const date=value?.toDate?.() || (value?.seconds ? new Date(value.seconds*1000) : new Date(value));
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString();
+}
+async function setupIncidentDisciplinePanel() {
+  const panel=document.getElementById("discipline-management-panel");
+  if(!panel || !canSubmitIncidentReports()) return;
+  panel.style.display="block";
+  const driverSelect=document.getElementById("incident-driver");
+  const form=document.getElementById("incident-report-form");
+  const status=document.getElementById("incident-report-status");
+  const submit=document.getElementById("incident-submit");
+  const reportList=document.getElementById("incident-report-list");
+  const disciplineList=document.getElementById("disciplinary-record-list");
+  const role=currentLeadership?.role||"";
+  const isDepartmentManager=role==="department_manager";
+  const canReview=trainingIsExecutive || ["hr","chro","director_operations","operations_manager"].includes(role);
+  const canIssue=canIssueFormalDiscipline();
+  if(!form.dataset.bound) {
+    form.dataset.bound="1";
+    try {
+      const driverQuery=isDepartmentManager
+        ? query(collection(db,"drivers"),where("department","==",currentLeadership.department))
+        : collection(db,"drivers");
+      const drivers=await getDocs(driverQuery);
+      driverSelect.replaceChildren();
+      const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Select a driver";driverSelect.appendChild(placeholder);
+      drivers.docs.map(item=>({id:item.id,data:item.data()}))
+        .sort((a,b)=>(a.data.name||a.data.displayName||"").localeCompare(b.data.name||b.data.displayName||""))
+        .forEach(item=>{
+          const d=item.data;const option=document.createElement("option");
+          option.value=item.id;
+          option.textContent=(d.name||d.displayName||"Unnamed Driver")+" · "+(d.driverId||d.employeeId||item.id);
+          option.dataset.uid=d.authUid||"";
+          option.dataset.name=d.name||d.displayName||"URF Driver";
+          option.dataset.department=d.department||d.division||"Company-wide";
+          option.dataset.driverid=d.driverId||d.employeeId||"";
+          driverSelect.appendChild(option);
+        });
+    } catch(error) {
+      console.error("Incident driver list error:",error);
+      driverSelect.innerHTML='<option value="">Unable to load drivers — check driver read permissions</option>';
+    }
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const selected=driverSelect.selectedOptions[0];
+      if(!selected?.value){status.textContent="Select a driver before submitting.";return;}
+      const details=document.getElementById("incident-details").value.trim();
+      if(!details){status.textContent="Enter the incident details.";return;}
+      submit.disabled=true;submit.textContent="SUBMITTING…";status.textContent="";
+      try {
+        await addDoc(collection(db,"incidentReports"),{
+          driverDocId:selected.value,
+          driverUid:selected.dataset.uid||"",
+          driverName:selected.dataset.name||"URF Driver",
+          driverId:selected.dataset.driverid||"",
+          department:selected.dataset.department||"Company-wide",
+          incidentDate:document.getElementById("incident-date").value,
+          category:document.getElementById("incident-category").value,
+          details,
+          reporterUid:currentUser.uid,
+          reporterName:currentUser.displayName||currentUser.email||"URF Management",
+          reporterRole:currentLeadership?.role||"",
+          status:"Submitted",
+          submittedAt:serverTimestamp()
+        });
+        form.reset();status.textContent="Incident report submitted securely to management.";
+        await loadIncidentReports();
+      } catch(error) {
+        console.error("Incident report submission error:",error);
+        status.textContent=error.code==="permission-denied"
+          ?"Submission blocked by Firestore rules. Publish the incidentReports rules before testing."
+          :"Unable to submit the incident report. Please try again.";
+      } finally {submit.disabled=false;submit.textContent="SUBMIT INCIDENT REPORT";}
+    });
+  }
+  async function loadIncidentReports() {
+    reportList.innerHTML='<div class="empty-state">Loading incident reports…</div>';
+    try {
+      const reportQuery=canReview
+        ? collection(db,"incidentReports")
+        : query(collection(db,"incidentReports"),where("reporterUid","==",currentUser.uid));
+      const snap=await getDocs(reportQuery);
+      const reports=snap.docs.map(item=>({id:item.id,data:item.data()}))
+        .sort((a,b)=>(b.data.submittedAt?.seconds||0)-(a.data.submittedAt?.seconds||0));
+      reportList.replaceChildren();
+      if(!reports.length){reportList.innerHTML='<div class="empty-state">No incident reports have been submitted.</div>';return;}
+      reports.forEach(({id,data})=>{
+        const card=document.createElement("article");card.className="training-record";
+        const heading=document.createElement("h4");heading.textContent=(data.driverName||"Driver")+" · "+(data.category||"Incident");
+        const meta=document.createElement("p");meta.className="muted";
+        meta.textContent="Incident: "+formatManagementDate(data.incidentDate)+" · Department: "+(data.department||"Not recorded")+" · Status: "+(data.status||"Submitted");
+        const reporter=document.createElement("p");reporter.textContent="Reported by "+(data.reporterName||"URF Management")+" · "+formatManagementDate(data.submittedAt);
+        const details=document.createElement("p");details.textContent=data.details||"No details provided.";
+        card.append(heading,meta,reporter,details);
+        if(canReview && data.status!=="Reviewed" && data.status!=="Action Issued") {
+          const reviewButton=document.createElement("button");reviewButton.type="button";reviewButton.className="secondary";reviewButton.textContent="MARK AS REVIEWED";
+          reviewButton.addEventListener("click",async()=>{
+            reviewButton.disabled=true;
+            try {
+              await updateDoc(doc(db,"incidentReports",id),{status:"Reviewed",reviewedBy:currentUser.uid,reviewedAt:serverTimestamp()});
+              await loadIncidentReports();
+            } catch(error){console.error(error);reviewButton.disabled=false;alert("Could not update report status. Check incidentReports update rules.");}
+          });
+          card.appendChild(reviewButton);
+        }
+        if(canIssue && data.status!=="Action Issued") {
+          const actionForm=document.createElement("form");actionForm.className="training-edit-form";actionForm.style.marginTop="14px";
+          const actionLabel=document.createElement("label");actionLabel.textContent="Formal action";
+          const actionSelect=document.createElement("select");actionSelect.required=true;
+          ["Written Warning","First Warning","Second Warning","Final Warning","Probation","Suspension"].forEach(value=>{const option=document.createElement("option");option.value=value;option.textContent=value;actionSelect.appendChild(option);});
+          const startLabel=document.createElement("label");startLabel.textContent="Effective date";
+          const startInput=document.createElement("input");startInput.type="date";startInput.required=true;startInput.value=new Date().toISOString().slice(0,10);
+          const endLabel=document.createElement("label");endLabel.textContent="End date (if applicable)";
+          const endInput=document.createElement("input");endInput.type="date";
+          const noteLabel=document.createElement("label");noteLabel.textContent="HR decision notes";
+          const noteInput=document.createElement("textarea");noteInput.rows=3;noteInput.maxLength=2000;noteInput.placeholder="Record the decision, rationale, and any expectations for the driver.";
+          const issueButton=document.createElement("button");issueButton.type="submit";issueButton.textContent="ISSUE FORMAL ACTION";
+          const actionStatus=document.createElement("p");actionStatus.className="status";
+          actionForm.append(actionLabel,actionSelect,startLabel,startInput,endLabel,endInput,noteLabel,noteInput,issueButton,actionStatus);
+          actionForm.addEventListener("submit",async event=>{
+            event.preventDefault();
+            if(endInput.value && endInput.value<startInput.value){actionStatus.textContent="End date cannot be before the effective date.";return;}
+            issueButton.disabled=true;issueButton.textContent="SAVING…";
+            try {
+              const actionData={
+                incidentReportId:id,driverDocId:data.driverDocId||"",driverUid:data.driverUid||"",
+                driverName:data.driverName||"URF Driver",driverId:data.driverId||"",
+                department:data.department||"Company-wide",actionType:actionSelect.value,
+                effectiveDate:startInput.value,endDate:endInput.value||"",
+                notes:noteInput.value.trim(),status:"Active",
+                issuedBy:currentUser.uid,issuedByName:currentUser.displayName||currentUser.email||"HR",
+                issuedAt:serverTimestamp()
+              };
+              await addDoc(collection(db,"disciplinaryRecords"),actionData);
+              if(data.driverDocId) {
+                const driverRef=doc(db,"drivers",data.driverDocId);
+                const driverSnap=await getDoc(driverRef);
+                if(driverSnap.exists()) {
+                  const existing=Array.isArray(driverSnap.data().activityHistory)?driverSnap.data().activityHistory:[];
+                  await updateDoc(driverRef,{activityHistory:[...existing,{
+                    type:actionSelect.value,date:startInput.value,
+                    notes:"Formal disciplinary action issued: "+(noteInput.value.trim()||actionSelect.value),
+                    recordedBy:currentUser.uid,recordedByName:currentUser.displayName||currentUser.email||"URF HR",
+                    createdAt:new Date().toISOString(),disciplinaryRecord:true,incidentReportId:id
+                  }]});
+                }
+              }
+              await updateDoc(doc(db,"incidentReports",id),{status:"Action Issued",reviewedBy:currentUser.uid,reviewedAt:serverTimestamp()});
+              actionStatus.textContent="Formal action issued and added to Driver Activity History.";
+              await loadIncidentReports();await loadDisciplinaryRecords();
+            } catch(error) {
+              console.error("Formal disciplinary action error:",error);
+              actionStatus.textContent=error.code==="permission-denied"
+                ?"Firestore blocked this action. Confirm disciplinaryRecords and driver update rules are published."
+                :"Unable to issue the formal action. Check the console for details.";
+              issueButton.disabled=false;issueButton.textContent="ISSUE FORMAL ACTION";
+            }
+          });
+          card.appendChild(actionForm);
+        }
+        reportList.appendChild(card);
+      });
+    } catch(error) {
+      console.error("Incident report load error:",error);
+      reportList.innerHTML='<div class="empty-state">Incident reports could not be loaded. Publish the incidentReports security rules.</div>';
+    }
+  }
+  async function loadDisciplinaryRecords() {
+    disciplineList.innerHTML='<div class="empty-state">Loading disciplinary records…</div>';
+    if(!canIssue){disciplineList.innerHTML='<div class="empty-state">Formal disciplinary records are restricted to HR, CHRO, CEO, and COO.</div>';return;}
+    try {
+      const snap=await getDocs(collection(db,"disciplinaryRecords"));
+      const records=snap.docs.map(item=>item.data()).sort((a,b)=>(b.issuedAt?.seconds||0)-(a.issuedAt?.seconds||0));
+      disciplineList.replaceChildren();
+      if(!records.length){disciplineList.innerHTML='<div class="empty-state">No formal disciplinary actions have been issued.</div>';return;}
+      records.forEach(data=>{
+        const card=document.createElement("article");card.className="training-record";
+        const title=document.createElement("h4");title.textContent=(data.driverName||"Driver")+" · "+(data.actionType||"Disciplinary action");
+        const meta=document.createElement("p");meta.className="muted";
+        meta.textContent="Effective: "+formatManagementDate(data.effectiveDate)+" · End: "+(data.endDate?formatManagementDate(data.endDate):"Not specified")+" · Status: "+(data.status||"Active");
+        const note=document.createElement("p");note.textContent=data.notes||"No HR notes recorded.";
+        const issued=document.createElement("p");issued.textContent="Issued by "+(data.issuedByName||"HR")+" · "+formatManagementDate(data.issuedAt);
+        card.append(title,meta,note,issued);disciplineList.appendChild(card);
+      });
+    } catch(error) {
+      console.error("Disciplinary records load error:",error);
+      disciplineList.innerHTML='<div class="empty-state">Formal records could not be loaded. Publish the disciplinaryRecords security rules.</div>';
+    }
+  }
+  await loadIncidentReports();
+  await loadDisciplinaryRecords();
+}
 async function loadDriverManagement() {
   const list = document.getElementById("driver-management-list");
   if (!list) return;
@@ -1911,6 +2136,7 @@ async function setupTraining(user) {
         :"Manage company rank, department, department role, assigned truck, and driver status across the company.";
       managementNav.textContent=isDepartmentManager?"Department Management":"Driver Management";
       await loadDriverManagement();
+      await setupIncidentDisciplinePanel();
     }
     if(trainingIsExecutive||trainingIsHR){
       document.getElementById("applications-nav").style.display="inline-block";
