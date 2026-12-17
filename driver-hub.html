@@ -1373,6 +1373,63 @@ async function loadDriverManagement() {
         meta.className = "muted";
         meta.textContent = [d.email || "", d.department || d.division || "", d.driverId || d.employeeId || item.id].filter(Boolean).join(" · ");
         card.appendChild(meta);
+
+        // Driver performance snapshot and management review.
+        const performance=document.createElement("section");
+        performance.className="training-edit-form";
+        const performanceTitle=document.createElement("h4");
+        performanceTitle.textContent="Driver Performance Review";
+        performance.appendChild(performanceTitle);
+        const performanceGrid=document.createElement("div");
+        performanceGrid.className="profile-grid";
+        const ratingLabel=document.createElement("label");
+        ratingLabel.className="profile-field";
+        ratingLabel.textContent="Performance rating";
+        const ratingSelect=document.createElement("select");
+        [["","Not reviewed"],["Excellent","Excellent"],["Good","Good"],["Satisfactory","Satisfactory"],["Needs Improvement","Needs Improvement"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;ratingSelect.appendChild(option);});
+        ratingSelect.value=d.performanceRating||"";
+        ratingLabel.appendChild(ratingSelect);
+        const reviewDateLabel=document.createElement("label");
+        reviewDateLabel.className="profile-field";
+        reviewDateLabel.textContent="Review date";
+        const reviewDate=document.createElement("input");
+        reviewDate.type="date";reviewDate.value=d.lastPerformanceReview||"";
+        reviewDateLabel.appendChild(reviewDate);
+        performanceGrid.append(ratingLabel,reviewDateLabel);
+        performance.appendChild(performanceGrid);
+        const notesLabel=document.createElement("label");
+        notesLabel.className="profile-field";
+        notesLabel.textContent="Performance notes";
+        const notesInput=document.createElement("textarea");
+        notesInput.rows=3;notesInput.maxLength=1500;
+        notesInput.placeholder="Driving standards, professionalism, attendance, safety, areas to improve…";
+        notesInput.value=d.performanceNotes||"";
+        notesLabel.appendChild(notesInput);performance.appendChild(notesLabel);
+        const saveReview=document.createElement("button");
+        saveReview.type="button";saveReview.textContent="SAVE PERFORMANCE REVIEW";
+        const reviewStatus=document.createElement("p");reviewStatus.className="status";
+        if(canManageCompanyWide){
+          saveReview.addEventListener("click",async()=>{
+            saveReview.disabled=true;saveReview.textContent="SAVING…";reviewStatus.textContent="";
+            const reviewUpdates={performanceRating:ratingSelect.value,lastPerformanceReview:reviewDate.value,performanceNotes:notesInput.value.trim(),performanceReviewedBy:currentUser.uid,performanceUpdatedAt:new Date().toISOString()};
+            try{
+              await updateDoc(item.ref,reviewUpdates);
+              item.data={...item.data,...reviewUpdates};
+              reviewStatus.textContent="Performance review saved.";
+            }catch(error){
+              console.error("Performance review save error:",error);
+              reviewStatus.textContent="Could not save the review. Check Firestore permissions.";
+            }finally{saveReview.disabled=false;saveReview.textContent="SAVE PERFORMANCE REVIEW";}
+          });
+          performance.append(saveReview,reviewStatus);
+        }else{
+          const readOnly=document.createElement("p");readOnly.className="muted";
+          readOnly.textContent="Rating: "+(d.performanceRating||"Not reviewed")+" · Last review: "+(d.lastPerformanceReview||"Not recorded");
+          performance.append(readOnly);
+          if(d.performanceNotes){const note=document.createElement("p");note.textContent=d.performanceNotes;performance.append(note);}
+        }
+        card.appendChild(performance);
+
         const edit = document.createElement("form");
         edit.className = "profile-grid";
         const driverIdLabel=document.createElement("label");
