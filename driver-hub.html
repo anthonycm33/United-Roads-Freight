@@ -1739,7 +1739,7 @@ async function loadApplications() {
       card.appendChild(details);
       if(historical){
         const historyDetails=document.createElement("div");historyDetails.className="profile-grid";
-        [["Interview result",data.interviewResult||"Not recorded"],["Private HR comments",data.internalNotes||"None recorded"],["Reviewed by",data.reviewedBy||"Not recorded"],["Review date",data.reviewedAt?.toDate?.().toLocaleString?.()||"Not recorded"]].forEach(([label,value])=>{const item=document.createElement("div");item.className="profile-field";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=safeText(value);item.append(small,strong);historyDetails.appendChild(item);});
+        [["Interview result",data.interviewResult||"Not recorded"],["Interview date",data.interviewDate||"Not scheduled"],["Interview time",data.interviewTime||"Not scheduled"],["Interviewer",data.interviewerName||"Not assigned"],["Private HR comments",data.internalNotes||"None recorded"],["Reviewed by",data.reviewedBy||"Not recorded"],["Review date",data.reviewedAt?.toDate?.().toLocaleString?.()||"Not recorded"]].forEach(([label,value])=>{const item=document.createElement("div");item.className="profile-field";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=safeText(value);item.append(small,strong);historyDetails.appendChild(item);});
         card.appendChild(historyDetails);
         list.appendChild(card);
         return;
@@ -1749,6 +1749,13 @@ async function loadApplications() {
       const interviewResult=document.createElement("select");
       [["not_scheduled","Not scheduled"],["pending","Awaiting interview"],["passed","Interview passed"],["follow_up","Follow-up required"],["unsuitable","Not suitable"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;interviewResult.appendChild(option);});
       interviewResult.value=data.interviewResult||"not_scheduled";interviewLabel.appendChild(interviewResult);card.appendChild(interviewLabel);
+      const scheduleHeading=document.createElement("h4");scheduleHeading.textContent="Interview Scheduling";card.appendChild(scheduleHeading);
+      const dateLabel=document.createElement("label");dateLabel.textContent="Interview date";
+      const interviewDate=document.createElement("input");interviewDate.type="date";interviewDate.value=data.interviewDate||"";dateLabel.appendChild(interviewDate);card.appendChild(dateLabel);
+      const timeLabel=document.createElement("label");timeLabel.textContent="Interview time";
+      const interviewTime=document.createElement("input");interviewTime.type="time";interviewTime.value=data.interviewTime||"";timeLabel.appendChild(interviewTime);card.appendChild(timeLabel);
+      const interviewerLabel=document.createElement("label");interviewerLabel.textContent="Assigned interviewer";
+      const interviewerName=document.createElement("input");interviewerName.type="text";interviewerName.maxLength=100;interviewerName.placeholder="HR member or interviewer name";interviewerName.value=data.interviewerName||"";interviewerLabel.appendChild(interviewerName);card.appendChild(interviewerLabel);
       const notesLabel=document.createElement("label");notesLabel.textContent="Private HR comments (not visible to applicant)";
       const notes=document.createElement("textarea");notes.rows=3;notes.maxLength=2000;notes.placeholder="Record interview feedback, concerns, strengths, or follow-up actions.";notes.value=data.internalNotes||data.reviewNotes||"";notesLabel.appendChild(notes);card.appendChild(notesLabel);
       const saveReview=document.createElement("button");saveReview.type="button";saveReview.className="secondary";saveReview.textContent="SAVE HR REVIEW";
@@ -1758,6 +1765,9 @@ async function loadApplications() {
         try{
           await updateDoc(doc(db,"applications",applicationDoc.id),{
             interviewResult:interviewResult.value,
+            interviewDate:interviewDate.value,
+            interviewTime:interviewTime.value,
+            interviewerName:interviewerName.value.trim(),
             internalNotes:notes.value.trim(),
             reviewUpdatedBy:currentUser.uid,
             reviewUpdatedAt:serverTimestamp()
@@ -1804,6 +1814,9 @@ async function loadApplications() {
           batch.update(applicationRef,{
             status:decision,reviewedBy:currentUser.uid,reviewedAt:serverTimestamp(),
             interviewResult:interviewResult.value,
+            interviewDate:interviewDate.value,
+            interviewTime:interviewTime.value,
+            interviewerName:interviewerName.value.trim(),
             internalNotes:notes.value.trim()
           });
           await batch.commit();
