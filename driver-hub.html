@@ -34,6 +34,27 @@ body.authenticated .panel{width:100%;padding:26px}
 .dash-section h3{margin:18px 0 10px}.training-records{display:grid;gap:14px}.training-record{background:#0b1a2b;border:1px solid var(--line);border-radius:10px;padding:18px}.training-record label{margin-top:10px}.training-record textarea,select{width:100%;padding:12px;border-radius:7px;border:1px solid #435873;background:#081321;color:#fff;font:inherit}.training-record button{margin-top:12px}.progress-track{height:9px;background:#25364b;border-radius:20px;overflow:hidden;margin:8px 0}.progress-fill{height:100%;background:#3989e6;border-radius:20px}.training-records .muted{margin-bottom:8px}
 @media(max-width:650px){.dash-grid{grid-template-columns:1fr}.profile-grid{grid-template-columns:1fr}.dashboard-head{display:block}}
 
+
+/* Leave request form controls */
+#leave-request-form textarea {
+  display: block !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-height: 130px !important;
+  padding: 14px !important;
+  border: 1px solid #435873 !important;
+  border-radius: 7px !important;
+  background: #081321 !important;
+  color: #ffffff !important;
+  font-family: inherit !important;
+  font-size: 15px !important;
+  line-height: 1.5 !important;
+  resize: vertical !important;
+}
+#leave-request-form textarea::placeholder { color: #aebed1; opacity: 1; }
+#leave-request-form textarea:focus { outline: 2px solid #3989e6; border-color: #3989e6 !important; }
+#leave-request-form select { box-sizing: border-box; width: 100%; max-width: 100%; }
 </style>
 </head>
 <body>
