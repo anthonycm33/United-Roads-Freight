@@ -13,6 +13,7 @@ const ALLOWED_ROLES = new Set([
   "chro",
   "director_operations",
   "operations_manager",
+  "cpro",
   "department_manager",
   "trainer"
 ]);
