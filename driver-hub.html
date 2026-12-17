@@ -14,6 +14,13 @@ main{width:min(1120px,92%);margin:48px auto;flex:1;display:grid;grid-template-co
 @media(max-width:800px){main{grid-template-columns:1fr;margin:30px auto}.intro{text-align:center}.intro p{margin-left:auto;margin-right:auto}.features{text-align:left}.panel{padding:23px}.top{min-height:72px}.logo{width:175px;height:62px}}
 @media(max-width:420px){.features{grid-template-columns:1fr}}
 
+/* Compact name-first driver directory */
+.driver-name-card{padding:0;overflow:hidden}
+.driver-profile-details>summary{cursor:pointer;list-style:none;padding:17px 20px;font-size:16px;font-weight:800;color:#f7f9fc;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.driver-profile-details>summary::-webkit-details-marker{display:none}
+.driver-profile-details>summary::after{content:"＋";font-size:19px;color:#8fc4ff}
+.driver-profile-details[open]>summary::after{content:"−"}
+.driver-profile-body{padding:0 18px 18px;border-top:1px solid var(--line)}
 /* Driver management collapsible panels */
 .driver-management-dropdown{margin:12px 0;border:1px solid #34516f;border-radius:9px;background:#0b1a2b;overflow:hidden}
 .driver-management-dropdown>summary{cursor:pointer;list-style:none;padding:14px 16px;font-weight:800;color:#dceaff;display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -1391,14 +1398,18 @@ async function loadDriverManagement() {
       filtered.forEach(item => {
         const d = item.data;
         const card = document.createElement("article");
-        card.className = "training-record";
-        const heading = document.createElement("h3");
-        heading.textContent = d.name || d.displayName || "Unnamed Driver";
-        card.appendChild(heading);
+        card.className = "training-record driver-name-card";
+        const profileDetails=document.createElement("details");
+        profileDetails.className="driver-profile-details";
+        const profileSummary=document.createElement("summary");
+        profileSummary.textContent=d.name||d.displayName||"Unnamed Driver";
+        profileDetails.appendChild(profileSummary);
+        const profileBody=document.createElement("div");
+        profileBody.className="driver-profile-body";
         const meta = document.createElement("p");
         meta.className = "muted";
         meta.textContent = [d.email || "", d.department || d.division || "", d.driverId || d.employeeId || item.id].filter(Boolean).join(" · ");
-        card.appendChild(meta);
+        profileBody.appendChild(meta);
 
         // Driver performance snapshot and management review.
         const performance=document.createElement("section");
@@ -1520,8 +1531,8 @@ async function loadDriverManagement() {
         historySummary.textContent="Driver Activity History";
         historyDropdown.appendChild(historySummary);
         historyDropdown.appendChild(historySection);
-        card.appendChild(performanceDropdown);
-        card.appendChild(historyDropdown);
+        profileBody.appendChild(performanceDropdown);
+        profileBody.appendChild(historyDropdown);
 
         const edit = document.createElement("form");
         edit.className = "profile-grid";
@@ -1658,7 +1669,10 @@ async function loadDriverManagement() {
             message.textContent = "Could not save this driver. Confirm your published Firestore permissions.";
           } finally { save.disabled = false; save.textContent = "SAVE DRIVER RECORD"; }
         });
-        card.appendChild(edit); list.appendChild(card);
+        profileBody.appendChild(edit);
+        profileDetails.appendChild(profileBody);
+        card.appendChild(profileDetails);
+        list.appendChild(card);
       });
     };
     render();
