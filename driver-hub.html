@@ -77,10 +77,35 @@ body.authenticated .panel{width:100%;padding:26px}
 <label for="reg-email">Email address</label><input id="reg-email" type="email" autocomplete="email" required>
 <label for="reg-password">Create password</label><input id="reg-password" type="password" minlength="8" autocomplete="new-password" required>
 <label for="reg-discord">Discord username</label><input id="reg-discord" maxlength="60" required>
-<label for="reg-location">Location (city / state)</label><input id="reg-location" maxlength="100" required>
-<label for="reg-game">Preferred game</label><select id="reg-game" required><option value="">Choose</option><option>American Truck Simulator</option><option>Euro Truck Simulator 2</option><option>Both</option></select>
-<label for="reg-platform">Preferred driving platform</label><select id="reg-platform" required><option value="">Choose</option><option value="SCS Convoy">SCS Convoy</option><option value="Single-player">Single-player</option><option value="Both">Both (SCS Convoy &amp; Single-player)</option></select>
-<label for="reg-experience">Trucking experience</label><textarea id="reg-experience" rows="3" maxlength="1500" required></textarea>
+<h3>Personal Information</h3>
+<label for="reg-age">Age (URF is 18+)</label><input id="reg-age" type="number" min="18" max="120" required>
+<h3>Trucking Experience</h3>
+<label for="reg-ats-time">How long have you been playing American Truck Simulator (ATS)?</label><input id="reg-ats-time" maxlength="100" required>
+<label for="reg-ets-time">How long have you been playing Euro Truck Simulator 2 (ETS2)?</label><input id="reg-ets-time" maxlength="100" required>
+<label for="reg-game">Which game do you primarily play?</label><select id="reg-game" required><option value="">Choose</option><option>American Truck Simulator</option><option>Euro Truck Simulator 2</option><option>Both</option></select>
+<label for="reg-vtc-history">Have you previously been part of another VTC?</label><select id="reg-vtc-history" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
+<label for="reg-vtc-names">If yes, which VTCs have you been part of?</label><textarea id="reg-vtc-names" rows="2" maxlength="1000"></textarea>
+<label for="reg-experience">How would you describe your driving experience?</label><textarea id="reg-experience" rows="3" maxlength="1500" required></textarea>
+<h3>Multiplayer &amp; Driving</h3>
+<label for="reg-platform">Which driving platform do you prefer?</label><select id="reg-platform" required><option value="">Choose</option><option value="SCS Convoy">SCS Convoy</option><option value="Single-player">Single-player</option><option value="Both">Both (SCS Convoy &amp; Single-player)</option></select>
+<label for="reg-convoy">Are you willing to participate in scheduled company convoys?</label><select id="reg-convoy" required><option value="">Choose</option><option>Yes</option><option>No</option><option>Sometimes, depending on availability</option></select>
+<label for="reg-instructions">Are you comfortable following convoy instructions and company driving rules?</label><select id="reg-instructions" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
+<label for="reg-singleplayer">Are you also interested in single-player company driving?</label><select id="reg-singleplayer" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
+<label for="reg-realism">Are you comfortable driving realistically and following traffic laws?</label><select id="reg-realism" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
+<h3>Availability &amp; Commitment</h3>
+<label for="reg-days">How many days per week are you normally available to drive?</label><input id="reg-days" maxlength="100" required>
+<label for="reg-times">What times are you usually available?</label><input id="reg-times" maxlength="150" required>
+<label for="reg-events">Are you able to attend occasional company events?</label><select id="reg-events" required><option value="">Choose</option><option>Yes</option><option>No</option><option>Sometimes</option></select>
+<label for="reg-mileage">Do you understand that URF values activity and communication without enforcing a strict weekly mileage quota?</label><select id="reg-mileage" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
+<h3>Professionalism &amp; Company Expectations</h3>
+<label for="reg-why">Why would you like to join United Roads Freight?</label><textarea id="reg-why" rows="3" maxlength="1500" required></textarea>
+<label for="reg-professional">What does being a professional VTC driver mean to you?</label><textarea id="reg-professional" rows="3" maxlength="1500" required></textarea>
+<label for="reg-disagreement">How would you handle a disagreement with another company driver?</label><textarea id="reg-disagreement" rows="3" maxlength="1500" required></textarea>
+<label for="reg-handbook">Are you willing to follow the URF Driver Handbook and company policies?</label><select id="reg-handbook" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
+<label for="reg-respect">Are you willing to maintain a respectful attitude toward other drivers?</label><select id="reg-respect" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
+<h3>Final Questions</h3>
+<label for="reg-source">Where did you hear about United Roads Freight?</label><input id="reg-source" maxlength="200" required>
+<label for="reg-extra">Is there anything else you would like HR to know?</label><textarea id="reg-extra" rows="3" maxlength="1500"></textarea>
 <label><input id="reg-terms" type="checkbox" required style="width:auto"> I confirm my information is accurate and understand that my application requires HR approval.</label>
 <button id="register-submit" type="submit">CREATE ACCOUNT & SUBMIT APPLICATION</button>
 <p id="register-status" class="status" role="status" aria-live="polite"></p>
@@ -340,9 +365,18 @@ document.getElementById("register-form").addEventListener("submit",async event=>
   const credential=await createUserWithEmailAndPassword(auth,address,pwd);createdUser=credential.user;
   await addDoc(collection(db,"applications"),{
    uid:createdUser.uid,name,email:address,discord:document.getElementById("reg-discord").value.trim(),
-   location:document.getElementById("reg-location").value.trim(),game:document.getElementById("reg-game").value,
-   drivingPlatform:document.getElementById("reg-platform").value,
-   experience:document.getElementById("reg-experience").value.trim(),
+   age:Number(document.getElementById("reg-age").value),
+   atsExperience:document.getElementById("reg-ats-time").value.trim(),etsExperience:document.getElementById("reg-ets-time").value.trim(),
+   game:document.getElementById("reg-game").value,previousVtc:document.getElementById("reg-vtc-history").value,
+   previousVtcNames:document.getElementById("reg-vtc-names").value.trim(),drivingExperience:document.getElementById("reg-experience").value.trim(),
+   drivingPlatform:document.getElementById("reg-platform").value,scheduledConvoys:document.getElementById("reg-convoy").value,
+   convoyRules:document.getElementById("reg-instructions").value,singlePlayerInterest:document.getElementById("reg-singleplayer").value,
+   realisticDriving:document.getElementById("reg-realism").value,availableDays:document.getElementById("reg-days").value.trim(),
+   availableTimes:document.getElementById("reg-times").value.trim(),companyEvents:document.getElementById("reg-events").value,
+   mileagePolicy:document.getElementById("reg-mileage").value,reasonForJoining:document.getElementById("reg-why").value.trim(),
+   professionalism:document.getElementById("reg-professional").value.trim(),conflictHandling:document.getElementById("reg-disagreement").value.trim(),
+   handbookAgreement:document.getElementById("reg-handbook").value,respectAgreement:document.getElementById("reg-respect").value,
+   heardAboutUs:document.getElementById("reg-source").value.trim(),additionalInfo:document.getElementById("reg-extra").value.trim(),
    status:"pending",submittedAt:serverTimestamp()
   });
   await signOut(auth);
@@ -987,7 +1021,7 @@ async function loadApplications() {
       const card=document.createElement("article");card.className="training-record";
       const title=document.createElement("h3");title.textContent=data.name||"Unnamed applicant";card.appendChild(title);
       const details=document.createElement("div");details.className="profile-grid";
-      const fields=[["Email",data.email],["Discord",data.discord],["Location",data.location],["Game",data.game],["Driving platform",data.drivingPlatform],["Experience",data.experience]];
+      const fields=[["Email",data.email],["Discord",data.discord],["Age",data.age],["ATS experience",data.atsExperience],["ETS2 experience",data.etsExperience],["Preferred game",data.game],["Previous VTC",data.previousVtc],["Previous VTC names",data.previousVtcNames],["Driving experience",data.drivingExperience],["Driving platform",data.drivingPlatform],["Scheduled convoys",data.scheduledConvoys],["Convoy instructions",data.convoyRules],["Single-player interest",data.singlePlayerInterest],["Realistic driving",data.realisticDriving],["Available days",data.availableDays],["Available times",data.availableTimes],["Company events",data.companyEvents],["Mileage policy",data.mileagePolicy],["Reason for joining",data.reasonForJoining],["Professionalism",data.professionalism],["Handling disagreements",data.conflictHandling],["Driver Handbook agreement",data.handbookAgreement],["Respectful conduct",data.respectAgreement],["Heard about URF",data.heardAboutUs],["Additional information",data.additionalInfo]];
       fields.forEach(([label,value])=>{const item=document.createElement("div");item.className="profile-field";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=safeText(value);item.append(small,strong);details.appendChild(item);});
       card.appendChild(details);
       const notesLabel=document.createElement("label");notesLabel.textContent="HR review notes";
@@ -1007,8 +1041,9 @@ async function loadApplications() {
             const startDate=new Date().toISOString().slice(0,10);
             batch.set(driverRef,{
               authUid:data.uid,name:data.name,email:data.email,discord:data.discord||"",
-              location:data.location||"",game:data.game||"",drivingPlatform:data.drivingPlatform||"",
-              experience:data.experience||"",rank:"New Driver",status:"Active",
+              age:data.age||null,game:data.game||"",drivingPlatform:data.drivingPlatform||"",
+              atsExperience:data.atsExperience||"",etsExperience:data.etsExperience||"",
+              rank:"New Driver",status:"Active",
               createdAt:serverTimestamp()
             });
             // Every approved driver automatically enters the mandatory one-week program.
