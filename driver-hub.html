@@ -1243,6 +1243,12 @@ async function loadDriverManagement() {
           label.appendChild(select); edit.appendChild(label);
         };
         if (canManageCompanyWide) {
+          addField("Driver ID", "driverId", d.driverId || d.employeeId || "");
+          const joinDateLabel=document.createElement("label");
+          joinDateLabel.className="profile-field";joinDateLabel.textContent="Member since";
+          const joinDateInput=document.createElement("input");
+          joinDateInput.type="date";joinDateInput.name="joinDate";joinDateInput.value=d.joinDate||"";
+          joinDateLabel.appendChild(joinDateInput);edit.appendChild(joinDateLabel);
           addSelect("Company rank", "rank", d.rank || d.position || d.role || "", [
             "New Driver", "Experienced Driver", "Veteran Driver", "Senior Driver", "Lead Driver"
           ]);
@@ -1315,6 +1321,8 @@ async function loadDriverManagement() {
             managementUpdatedBy: currentUser.uid
           };
           if (canManageCompanyWide) {
+            updates.driverId = values.driverId.trim();
+            updates.joinDate = values.joinDate.trim();
             updates.rank = values.rank.trim();
             updates.department = values.department.trim();
             updates.departmentRole = values.departmentRole.trim();
