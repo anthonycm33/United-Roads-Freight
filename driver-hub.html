@@ -1285,7 +1285,7 @@ function makeTrainingCard(record, recordId, canEdit) {
   const orientationDaysComplete=Array.isArray(record.dayChecks)&&record.dayChecks.length>=7&&record.dayChecks.slice(0,7).every(Boolean);
   const roadTestPassed=String(record.roadTest?.result||"").toUpperCase()==="PASSED"&&Number(record.roadTest?.total)>=80;
   const supervisorApproved=String(record.roadTest?.approvalStatus||"").toUpperCase()==="APPROVED";
-  if((trainingIsExecutive||trainingIsHR)&&record.status==="passed"&&orientationDaysComplete&&roadTestPassed&&supervisorApproved){
+  if((trainingIsExecutive||trainingIsHR)&&String(record.status||"").trim().toLowerCase()==="passed"&&orientationDaysComplete&&roadTestPassed&&supervisorApproved){
     const clearance=document.createElement("section");clearance.className="training-edit-form";
     const clearanceTitle=document.createElement("h3");clearanceTitle.textContent="Final Orientation Clearance";clearance.appendChild(clearanceTitle);
     const clearanceInfo=document.createElement("p");clearanceInfo.textContent="All seven days are complete, the road test is passed, and supervisor approval is recorded.";clearance.appendChild(clearanceInfo);
