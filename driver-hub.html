@@ -1356,10 +1356,13 @@ async function loadApplications() {
             const driverRef=doc(collection(db,"drivers"));
             const trainingRef=doc(collection(db,"trainingRecords"));
             const startDate=new Date().toISOString().slice(0,10);
+            const membershipStartDate=new Date().toISOString().slice(0,10);
+            const assignedDriverId="URF-"+driverRef.id.slice(-8).toUpperCase();
             batch.set(driverRef,{
               authUid:data.uid,name:data.name,email:data.email,discord:data.discord||"",
               age:data.age||null,game:data.game||"",drivingPlatform:data.drivingPlatform||"",
               atsExperience:data.atsExperience||"",etsExperience:data.etsExperience||"",
+              driverId:assignedDriverId,joinDate:membershipStartDate,
               rank:"New Driver",status:"Active",
               createdAt:serverTimestamp()
             });
@@ -1831,7 +1834,8 @@ onAuthStateChanged(auth, async (user) => {
     if (driver.trainingStatus || driver.trainingProgress) {
       showValue("overview-training", driver.trainingStatus || driver.trainingProgress, "Not assigned");
     }
-    const joined=driver.createdAt?.toDate?.() || (driver.createdAt?.seconds?new Date(driver.createdAt.seconds*1000):(typeof driver.createdAt==="string"?new Date(driver.createdAt):null));
+    const joinedValue=driver.joinDate||driver.createdAt;
+    const joined=joinedValue?.toDate?.() || (joinedValue?.seconds?new Date(joinedValue.seconds*1000):(typeof joinedValue==="string"?new Date(joinedValue+"T00:00:00"):null));
     if(joined && !Number.isNaN(joined.getTime())){
       showValue("overview-member-since","Member since: "+joined.toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"}),"Member since: Not available");
       const months=Math.max(0,Math.floor((Date.now()-joined.getTime())/(1000*60*60*24*30.4375)));
