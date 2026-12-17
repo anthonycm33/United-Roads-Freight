@@ -1592,17 +1592,88 @@ async function setupIncidentDisciplinePanel() {
     if(!canIssue){disciplineList.innerHTML='<div class="empty-state">Formal disciplinary records are restricted to HR, CHRO, CEO, and COO.</div>';return;}
     try {
       const snap=await getDocs(collection(db,"disciplinaryRecords"));
-      const records=snap.docs.map(item=>item.data()).sort((a,b)=>(b.issuedAt?.seconds||0)-(a.issuedAt?.seconds||0));
+      const records=snap.docs.map(item=>({id:item.id,data:item.data()}))
+        .sort((a,b)=>(b.data.issuedAt?.seconds||0)-(a.data.issuedAt?.seconds||0));
       disciplineList.replaceChildren();
       if(!records.length){disciplineList.innerHTML='<div class="empty-state">No formal disciplinary actions have been issued.</div>';return;}
-      records.forEach(data=>{
+      records.forEach(({id,data})=>{
         const card=document.createElement("article");card.className="training-record";
         const title=document.createElement("h4");title.textContent=(data.driverName||"Driver")+" · "+(data.actionType||"Disciplinary action");
         const meta=document.createElement("p");meta.className="muted";
         meta.textContent="Effective: "+formatManagementDate(data.effectiveDate)+" · End: "+(data.endDate?formatManagementDate(data.endDate):"Not specified")+" · Status: "+(data.status||"Active");
         const note=document.createElement("p");note.textContent=data.notes||"No HR notes recorded.";
         const issued=document.createElement("p");issued.textContent="Issued by "+(data.issuedByName||"HR")+" · "+formatManagementDate(data.issuedAt);
-        card.append(title,meta,note,issued);disciplineList.appendChild(card);
+        card.append(title,meta,note,issued);
+        if(data.statusHistory?.length) {
+          const historyHeading=document.createElement("h5");historyHeading.textContent="Status History";
+          const history=document.createElement("ul");
+          data.statusHistory.forEach(entry=>{
+            const item=document.createElement("li");
+            item.textContent=(entry.status||"Updated")+" · "+(entry.reason||"No reason recorded")+" · "+(entry.updatedByName||"HR")+" · "+formatManagementDate(entry.updatedAt);
+            history.appendChild(item);
+          });
+          card.append(historyHeading,history);
+        }
+        const currentStatus=String(data.status||"Active").toLowerCase();
+        if(currentStatus==="active") {
+          const closeForm=document.createElement("form");closeForm.className="training-edit-form";closeForm.style.marginTop="12px";
+          const statusLabel=document.createElement("label");statusLabel.textContent="Close action as";
+          const statusSelect=document.createElement("select");statusSelect.required=true;
+          const choices=data.actionType==="Suspension"
+            ? [["Completed","Suspension completed"],["Lifted","Suspension lifted early"]]
+            : data.actionType==="Probation"
+              ? [["Completed","Probation completed"],["Lifted","Probation lifted early"]]
+              : [["Resolved","Warning resolved"]];
+          choices.forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;statusSelect.appendChild(option);});
+          const reasonLabel=document.createElement("label");reasonLabel.textContent="Closure reason / HR notes";
+          const reasonInput=document.createElement("textarea");reasonInput.rows=3;reasonInput.maxLength=2000;reasonInput.required=true;
+          reasonInput.placeholder="Explain why this action is being closed. This note will remain in the audit history.";
+          const closeButton=document.createElement("button");closeButton.type="submit";closeButton.textContent="SAVE STATUS & CLOSE ACTION";
+          const closeStatus=document.createElement("p");closeStatus.className="status";
+          closeForm.append(statusLabel,statusSelect,reasonLabel,reasonInput,closeButton,closeStatus);
+          closeForm.addEventListener("submit",async event=>{
+            event.preventDefault();
+            const reason=reasonInput.value.trim();
+            if(!reason){closeStatus.textContent="Enter a reason before closing this action.";return;}
+            if(!confirm("Record this disciplinary action as "+statusSelect.value+"? The change and reason will be retained in its history."))return;
+            closeButton.disabled=true;closeButton.textContent="SAVING…";
+            try {
+              const recordRef=doc(db,"disciplinaryRecords",id);
+              const fresh=await getDoc(recordRef);
+              if(!fresh.exists())throw new Error("This disciplinary record no longer exists.");
+              const latest=fresh.data();
+              if(String(latest.status||"Active").toLowerCase()!=="active") {
+                closeStatus.textContent="This action has already been closed. Refreshing the record list.";
+                await loadDisciplinaryRecords();return;
+              }
+              const actor=currentUser.displayName||currentUser.email||"HR";
+              const history=Array.isArray(latest.statusHistory)?latest.statusHistory:[];
+              const change={status:statusSelect.value,reason,updatedBy:currentUser.uid,updatedByName:actor,updatedAt:new Date().toISOString()};
+              await updateDoc(recordRef,{
+                status:statusSelect.value,
+                closureReason:reason,
+                closedBy:currentUser.uid,
+                closedByName:actor,
+                closedAt:serverTimestamp(),
+                statusHistory:[...history,change]
+              });
+              closeStatus.textContent="Disciplinary action closed and history recorded.";
+              await loadDisciplinaryRecords();
+            } catch(error) {
+              console.error("Disciplinary record closure error:",error);
+              closeStatus.textContent=error.code==="permission-denied"
+                ?"Firestore blocked this update. The disciplinaryRecords rule must allow authorized HR/executive updates."
+                :"Unable to close this action. Please try again.";
+              closeButton.disabled=false;closeButton.textContent="SAVE STATUS & CLOSE ACTION";
+            }
+          });
+          card.appendChild(closeForm);
+        } else {
+          const closed=document.createElement("p");closed.className="muted";
+          closed.textContent="Closed by "+(data.closedByName||"HR")+" · "+formatManagementDate(data.closedAt)+" · "+(data.closureReason||"No closure reason recorded.");
+          card.appendChild(closed);
+        }
+        disciplineList.appendChild(card);
       });
     } catch(error) {
       console.error("Disciplinary records load error:",error);
