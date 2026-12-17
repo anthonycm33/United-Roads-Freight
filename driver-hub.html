@@ -222,6 +222,18 @@ body.authenticated .panel{width:100%;padding:26px}
       <article class="dash-card"><h3>Progress</h3><p id="training-progress">—</p></article>
       <article class="dash-card"><h3>Assigned Trainer</h3><p id="training-trainer">—</p></article>
     </div>
+    <div id="training-management-summary" style="display:none;margin:18px 0">
+      <div class="eyebrow">Training overview</div><h3>Training Dashboard</h3>
+      <div class="dash-grid">
+        <article class="dash-card"><h3>Total Assigned</h3><p id="training-count-total">0</p></article>
+        <article class="dash-card"><h3>Not Started</h3><p id="training-count-not-started">0</p></article>
+        <article class="dash-card"><h3>In Progress</h3><p id="training-count-in-progress">0</p></article>
+        <article class="dash-card"><h3>Completed / Passed</h3><p id="training-count-completed">0</p></article>
+        <article class="dash-card"><h3>Needs Retraining</h3><p id="training-count-retraining">0</p></article>
+        <article class="dash-card"><h3>Awaiting Trainer</h3><p id="training-count-unassigned">0</p></article>
+      </div>
+      <p class="muted" id="training-dashboard-scope">Live count of training records available to your role.</p>
+    </div>
     <div id="training-records" class="training-records"><div class="empty-state">Loading your training records…</div></div>
     <div id="training-admin" class="dash-card" style="display:none;margin-top:20px">
       <h3>Assign Training (HR / Executive)</h3>
@@ -1532,6 +1544,19 @@ async function loadTraining() {
     else if(trainingIsTrainer) snap=await getDocs(query(collection(db,"trainingRecords"),where("trainerUid","==",currentUser.uid)));
     else snap=await getDocs(query(collection(db,"trainingRecords"),where("driverUid","==",currentUser.uid)));
     const records=snap.docs.map(d=>({id:d.id,data:d.data()}));
+    const managementSummary=document.getElementById("training-management-summary");
+    if(trainingIsExecutive||trainingIsHR||trainingIsTrainer){
+      managementSummary.style.display="block";
+      const statuses=records.map(x=>(x.data.status||"not_started").toLowerCase());
+      const count=values=>statuses.filter(status=>values.includes(status)).length;
+      document.getElementById("training-count-total").textContent=records.length;
+      document.getElementById("training-count-not-started").textContent=count(["not_started"]);
+      document.getElementById("training-count-in-progress").textContent=count(["in_progress"]);
+      document.getElementById("training-count-completed").textContent=count(["completed","passed"]);
+      document.getElementById("training-count-retraining").textContent=count(["failed"]);
+      document.getElementById("training-count-unassigned").textContent=records.filter(x=>!x.data.trainerUid).length;
+      document.getElementById("training-dashboard-scope").textContent=trainingIsExecutive||trainingIsHR?"Company-wide training records.":"Training records assigned to you.";
+    } else if(managementSummary) managementSummary.style.display="none";
     if(!records.length){list.innerHTML='<div class="empty-state">No training records have been assigned yet. Contact HR if you believe this is an error.</div>';summaryStatus.textContent="Not Assigned";summaryProgress.textContent="0%";summaryTrainer.textContent="Not assigned";showValue("overview-training","Training not yet assigned","Training not yet assigned");showValue("overview-training-progress","Progress: 0%","Progress: 0%");const bar=document.getElementById("overview-training-bar");if(bar)bar.style.width="0%";return;}
     const own=records.find(x=>x.data.driverUid===currentUser.uid)?.data||records[0].data;
     summaryStatus.textContent=trainingStatusText(own.status);
