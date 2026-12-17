@@ -115,7 +115,7 @@ function extractSteamId(member) {
   ];
   for (const value of candidates) {
     const id = value == null ? "" : String(value).trim();
-    if (/^\\d{17}$/.test(id)) return id;
+    if (/^\d{17}$/.test(id)) return id;
   }
   return "";
 }
@@ -179,7 +179,7 @@ async function syncIndividualDriverStats(db, dates) {
   for (const driverDoc of driversSnap.docs) {
     const driver = driverDoc.data();
     const steamId = String(driver.truckySteamId || "").trim();
-    if (!/^\\d{17}$/.test(steamId)) continue;
+    if (!/^\d{17}$/.test(steamId)) continue;
 
     const truckyMember = memberBySteamId.get(steamId);
     const statsRef = db.collection("driverTruckyStats").doc(driver.authUid || driverDoc.id);
