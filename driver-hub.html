@@ -97,6 +97,13 @@ body.authenticated .panel{width:100%;padding:26px}
 <button id="show-register" class="secondary" type="button">NEW APPLICANT? CREATE AN ACCOUNT</button>
 <div id="login-status" class="status" role="status" aria-live="polite"></div>
 </div>
+<div id="applicant-status-view" class="login" style="display:none">
+<h2>Application Status</h2>
+<p class="muted">Your URF driver application is linked to this account.</p>
+<div class="profile-field"><small>Current status</small><strong id="applicant-status-value">Checking…</strong></div>
+<div id="applicant-status-message" class="status" role="status" aria-live="polite"></div>
+<button id="applicant-status-signout" class="secondary" type="button">SIGN OUT</button>
+</div>
 <div id="register-view" class="login" style="display:none">
 <h2>URF Driver Application</h2><p class="muted">Create your login and submit your application. Your account remains pending until HR reviews it.</p>
 <form id="register-form">
@@ -647,6 +654,7 @@ const signedView = document.getElementById('signed-view');
 const setStatus = (message) => status.textContent = message;
 const registerView=document.getElementById("register-view");
 if(new URLSearchParams(window.location.search).get("apply")==="1"){loginView.style.display="none";registerView.style.display="block";document.getElementById("reg-name").focus();}
+document.getElementById("applicant-status-signout").addEventListener("click",()=>signOut(auth));
 document.getElementById("show-register").addEventListener("click",()=>{loginView.style.display="none";registerView.style.display="block";setStatus("");});
 document.getElementById("back-login").addEventListener("click",()=>{registerView.style.display="none";loginView.style.display="block";document.getElementById("register-status").textContent="";});
 document.getElementById("register-form").addEventListener("submit",async event=>{
@@ -2268,11 +2276,35 @@ onAuthStateChanged(auth, async (user) => {
     const driverSnap=await getDocs(driversQuery);
     const isAuthorized=!!leadershipData||!driverSnap.empty;
     if(!isAuthorized){
-      await signOut(auth);
-      loginView.classList.remove("hide");signedView.classList.remove("show");
-      setStatus("Your application is awaiting HR review. Driver Hub access will be available after approval.");
+      document.body.classList.remove("authenticated");
+      loginView.classList.add("hide");signedView.classList.remove("show");
+      registerView.style.display="none";
+      const applicantView=document.getElementById("applicant-status-view");
+      applicantView.style.display="block";
+      const statusValue=document.getElementById("applicant-status-value");
+      const statusMessage=document.getElementById("applicant-status-message");
+      try{
+        const applicationSnap=await getDocs(query(collection(db,"applications"),where("uid","==",user.uid)));
+        if(applicationSnap.empty){
+          statusValue.textContent="Application not found";
+          statusMessage.textContent="We could not find an application linked to this account. Please contact URF HR.";
+        }else{
+          const applicationData=applicationSnap.docs[0].data();
+          const applicationStatus=String(applicationData.status||"pending").toLowerCase();
+          statusValue.textContent=applicationStatus==="pending"?"Pending HR Review":applicationStatus.charAt(0).toUpperCase()+applicationStatus.slice(1);
+          if(applicationStatus==="pending") statusMessage.textContent="Your application has been received and is waiting for HR review. You can sign in here later to check for updates.";
+          else if(applicationStatus==="rejected") statusMessage.textContent=applicationData.reviewNotes?"HR review notes: "+applicationData.reviewNotes:"Your application was not approved. Please contact URF HR if you have questions.";
+          else statusMessage.textContent="Your application has been updated. If approved, sign out and sign back in to access the Driver Hub.";
+        }
+      }catch(applicationError){
+        console.error("Applicant status lookup failed:",applicationError);
+        statusValue.textContent="Unable to load";
+        statusMessage.textContent="Your account is signed in, but Firestore permissions do not currently allow it to read its application status. Please contact URF HR.";
+      }
       return;
     }
+    const applicantView=document.getElementById("applicant-status-view");
+    if(applicantView) applicantView.style.display="none";
     document.body.classList.add("authenticated");
     loginView.classList.add("hide");signedView.classList.add("show");
     showValue("profile-email",user.email,"Not available");
