@@ -66,7 +66,7 @@ body.authenticated .panel{width:100%;padding:26px}
 
 .trucky-reminder{display:flex;align-items:flex-start;gap:14px;margin:0 0 18px;padding:16px 18px;border:1px solid #37699c;border-left:4px solid #3989e6;border-radius:10px;background:linear-gradient(110deg,rgba(23,100,180,.22),rgba(17,30,49,.92));box-shadow:0 8px 24px rgba(0,0,0,.12)}.trucky-reminder-icon{font-size:25px;line-height:1.3}.trucky-reminder h3{margin:0 0 4px;font-size:16px}.trucky-reminder p{margin:0;color:#c5d1df;font-size:13px}.trucky-reminder strong{color:#fff}.trucky-reminder .reminder-note{display:block;margin-top:6px;color:#9fc9f5;font-size:11px;font-weight:700;letter-spacing:.4px}@media(max-width:520px){.trucky-reminder{padding:14px;gap:10px}.trucky-reminder h3{font-size:15px}}
 
-.trucky-stats-card{margin:0 0 18px;padding:18px;border:1px solid #294765;border-radius:12px;background:linear-gradient(145deg,#10243a,#0b1726)}.trucky-stats-card h3{margin:0 0 5px}.trucky-stats-subtitle{margin:0 0 14px;color:#9fb2c8;font-size:12px}.trucky-stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.trucky-stat{padding:13px;border:1px solid #29415b;border-radius:9px;background:rgba(5,15,27,.55);min-width:0}.trucky-stat small{display:block;color:#8fbef0;font-size:10px;font-weight:800;letter-spacing:.8px}.trucky-stat strong{display:block;margin-top:7px;font-size:18px;overflow-wrap:anywhere}.trucky-stats-message{color:#b9c7d7;font-size:13px;margin:0 0 12px}@media(max-width:650px){.trucky-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.trucky-stats-card{margin:0 0 18px;padding:18px;border:1px solid #294765;border-radius:12px;background:linear-gradient(145deg,#10243a,#0b1726)}.trucky-stats-card h3{margin:0 0 5px}.trucky-stats-subtitle{margin:0 0 14px;color:#9fb2c8;font-size:12px}.trucky-stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.trucky-stat{padding:13px;border:1px solid #29415b;border-radius:9px;background:rgba(5,15,27,.55);min-width:0}.trucky-stat small{display:block;color:#8fbef0;font-size:10px;font-weight:800;letter-spacing:.8px}.trucky-stat strong{display:block;margin-top:7px;font-size:18px;overflow-wrap:anywhere}.trucky-stats-message{color:#b9c7d7;font-size:13px;margin:0 0 12px}.trucky-monthly-summary{display:grid;gap:5px;margin-top:13px;padding:12px 13px;border:1px solid #29415b;border-radius:9px;background:rgba(5,15,27,.38);color:#b9c7d7;font-size:12px}.trucky-monthly-summary strong{color:#8fbef0;font-size:10px;letter-spacing:.8px}.trucky-monthly-summary span{overflow-wrap:anywhere}@media(max-width:650px){.trucky-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -162,9 +162,12 @@ body.authenticated .panel{width:100%;padding:26px}
       <div class="trucky-stats-grid">
         <div class="trucky-stat"><small>ATS DISTANCE</small><strong id="trucky-ats-distance">—</strong></div>
         <div class="trucky-stat"><small>ATS DELIVERIES</small><strong id="trucky-ats-jobs">—</strong></div>
+        <div class="trucky-stat"><small>ATS REVENUE</small><strong id="trucky-ats-revenue">—</strong></div>
         <div class="trucky-stat"><small>ETS2 DISTANCE</small><strong id="trucky-ets2-distance">—</strong></div>
         <div class="trucky-stat"><small>ETS2 DELIVERIES</small><strong id="trucky-ets2-jobs">—</strong></div>
+        <div class="trucky-stat"><small>ETS2 REVENUE</small><strong id="trucky-ets2-revenue">—</strong></div>
       </div>
+      <div class="trucky-monthly-summary"><strong>MONTHLY DRIVING TOTALS</strong><span id="trucky-monthly-total">Loading monthly totals…</span><span id="trucky-last-updated">Last statistics update: —</span></div>
     </article>
     <div class="overview-stats">
       <article class="overview-stat"><span class="overview-stat-icon">🚛</span><small>DRIVER STATUS</small><strong id="overview-status">Awaiting profile</strong><span id="overview-rank" class="overview-stat-note">Rank: Awaiting profile</span></article>
@@ -1971,13 +1974,21 @@ async function loadMyTruckyStats(uid) {
     }
     const ats=stats.ats||{}, ets2=stats.ets2||{};
     const number = value => Number(value||0).toLocaleString(undefined,{maximumFractionDigits:1});
-    set("trucky-ats-distance", number(ats.drivenDistance)+" mi");
-    set("trucky-ats-jobs", number(ats.jobs));
-    set("trucky-ets2-distance", number(ets2.drivenDistance)+" km");
-    set("trucky-ets2-jobs", number(ets2.jobs));
-    const period = stats.month && stats.year ? new Date(Number(stats.year),Number(stats.month)-1,1).toLocaleDateString(undefined,{month:"long",year:"numeric"}) : "Monthly";
-    set("trucky-stats-period", "ATS & ETS2 · "+period);
-    message.textContent = "Your individual Trucky statistics are verified and up to date with the latest company sync.";
+    const money = (value,currency) => new Intl.NumberFormat(undefined,{style:"currency",currency,maximumFractionDigits:0}).format(Number(value||0));
+    const atsDistance=Number(ats.drivenDistance||0), ets2Distance=Number(ets2.drivenDistance||0);
+    const atsJobs=Number(ats.jobs||0), ets2Jobs=Number(ets2.jobs||0);
+    set("trucky-ats-distance",number(atsDistance)+" mi");
+    set("trucky-ats-jobs",number(atsJobs));
+    set("trucky-ats-revenue",money(ats.revenue,"USD"));
+    set("trucky-ets2-distance",number(ets2Distance)+" km");
+    set("trucky-ets2-jobs",number(ets2Jobs));
+    set("trucky-ets2-revenue",money(ets2.revenue,"EUR"));
+    const period=stats.month&&stats.year?new Date(Number(stats.year),Number(stats.month)-1,1).toLocaleDateString(undefined,{month:"long",year:"numeric"}):"Monthly";
+    set("trucky-stats-period","ATS & ETS2 · "+period);
+    set("trucky-monthly-total","ATS: "+number(atsDistance)+" mi / "+number(atsJobs)+" deliveries · ETS2: "+number(ets2Distance)+" km / "+number(ets2Jobs)+" deliveries · Combined: "+number(atsJobs+ets2Jobs)+" deliveries");
+    const updated=stats.updatedAt?.toDate?.()||(stats.updatedAt?.seconds?new Date(stats.updatedAt.seconds*1000):(stats.updatedAt?new Date(stats.updatedAt):null));
+    set("trucky-last-updated","Last statistics update: "+(updated&&!Number.isNaN(updated.getTime())?updated.toLocaleString():"Not available"));
+    message.textContent="Your individual Trucky statistics are verified and up to date with the latest company sync.";
   } catch (error) {
     console.warn("Unable to load individual Trucky statistics:", error);
     message.textContent = "Your statistics are not available yet. If your account is linked, an administrator may need to update Firestore read permissions for your individual stats.";
