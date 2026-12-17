@@ -775,8 +775,7 @@ async function loadLeadershipAdministration(){
         "Role: "+role,
         "Department: "+(member.department||"Company-wide"),
         "Title: "+(member.title||"Not specified"),
-        "Email: "+(member.email||"Not recorded"),
-        "Account UID: "+member.uid
+        "Email: "+(member.email||"Not recorded")
       ],isSelf?"YOUR ACCOUNT":"REMOVE LEADERSHIP ACCESS",async()=>{
         if(isSelf)return;
         if(!confirm("Remove leadership access for "+(member.name||member.email||member.uid)+"? Their driver account and driver record will remain."))return;
