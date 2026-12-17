@@ -137,7 +137,35 @@ body.authenticated .panel{width:100%;padding:26px}
     </div>
   </section>
   <section id="view-convoys" class="dash-section"><div class="eyebrow">Company calendar</div><h2>Convoys & Events</h2><div class="empty-state">There are no convoy or event records connected to the Driver Hub yet.</div></section>
-  <section id="view-requests" class="dash-section"><div class="eyebrow">Member services</div><h2>Requests</h2><div class="empty-state">Request submissions are not enabled yet. Please contact your department manager or HR for assistance.</div></section>
+  <section id="view-requests" class="dash-section">
+    <div class="eyebrow">Member services</div><h2>Requests</h2>
+    <p class="muted">Submit a Leave of Absence request for review by your department manager or HR. Please provide accurate dates and enough information for the team to review your request.</p>
+    <div class="dash-card">
+      <h3>Leave of Absence Request</h3>
+      <form id="leave-request-form">
+        <label for="leave-type">Type of leave</label>
+        <select id="leave-type" required>
+          <option value="">Select leave type</option>
+          <option value="Planned leave">Planned leave</option>
+          <option value="Medical / personal">Medical / personal</option>
+          <option value="Emergency leave">Emergency leave</option>
+          <option value="Other">Other</option>
+        </select>
+        <label for="leave-start">First day of leave</label><input id="leave-start" type="date" required>
+        <label for="leave-end">Expected return date</label><input id="leave-end" type="date" required>
+        <label for="leave-reason">Reason for leave</label>
+        <textarea id="leave-reason" rows="4" maxlength="1200" placeholder="Briefly explain why you need time away. Please do not include sensitive medical details." required></textarea>
+        <label for="leave-notes">Additional information (optional)</label>
+        <textarea id="leave-notes" rows="3" maxlength="800" placeholder="Any information your manager or HR should know."></textarea>
+        <button id="leave-submit" type="submit">SUBMIT LEAVE REQUEST</button>
+        <p id="leave-request-status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+    <div class="dash-card">
+      <h3>My Leave Requests</h3>
+      <div id="my-leave-requests" class="training-records"><div class="empty-state">Your submitted requests will appear here.</div></div>
+    </div>
+  </section>
   <section id="view-announcements" class="dash-section"><div class="eyebrow">Company news</div><h2>Announcements</h2><div class="empty-state">Company announcements will appear here when the announcements feed is connected.</div></section>
     <section id="view-drivers" class="dash-section">
     <div class="eyebrow" id="drivers-management-eyebrow">Management</div><h2 id="drivers-management-title">Driver Management</h2>
@@ -290,6 +318,83 @@ document.getElementById('reset').addEventListener('click', async () => {
 });
 
 const signedStatus = document.getElementById("signed-status");
+
+const leaveForm = document.getElementById("leave-request-form");
+const leaveStatus = document.getElementById("leave-request-status");
+const leaveSubmit = document.getElementById("leave-submit");
+const leaveStart = document.getElementById("leave-start");
+const leaveEnd = document.getElementById("leave-end");
+leaveStart.addEventListener("change", () => { leaveEnd.min = leaveStart.value; if (leaveEnd.value && leaveEnd.value < leaveStart.value) leaveEnd.value = ""; });
+leaveForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const user = auth.currentUser;
+  if (!user) { leaveStatus.textContent = "Please sign in again before submitting."; return; }
+  const startDate = leaveStart.value;
+  const endDate = leaveEnd.value;
+  if (!startDate || !endDate || endDate < startDate) { leaveStatus.textContent = "Please enter a valid return date on or after your first day of leave."; return; }
+  leaveSubmit.disabled = true;
+  leaveSubmit.textContent = "SUBMITTING…";
+  leaveStatus.textContent = "";
+  try {
+    const memberName = currentDriverData?.name || currentDriverData?.displayName || currentLeadership?.name || user.displayName || user.email || "URF Member";
+    await addDoc(collection(db, "leaveRequests"), {
+      uid: user.uid,
+      memberName,
+      email: user.email || "",
+      driverId: currentDriverData?.driverId || currentDriverData?.employeeId || "",
+      department: currentDriverData?.department || currentDriverData?.division || currentLeadership?.department || "Company-wide",
+      leaveType: document.getElementById("leave-type").value,
+      startDate,
+      expectedReturnDate: endDate,
+      reason: document.getElementById("leave-reason").value.trim(),
+      additionalInformation: document.getElementById("leave-notes").value.trim(),
+      status: "pending",
+      submittedAt: serverTimestamp()
+    });
+    leaveForm.reset();
+    leaveEnd.min = "";
+    leaveStatus.textContent = "Your Leave of Absence request has been submitted for review.";
+    await loadMyLeaveRequests();
+  } catch (error) {
+    console.error("Leave request submission error:", error);
+    leaveStatus.textContent = error.code === "permission-denied"
+      ? "Your request form is ready, but Firebase security rules are not yet allowing leave request submissions. Please contact an administrator to enable the leaveRequests collection."
+      : "Unable to submit your request right now. Please try again or contact HR.";
+  } finally {
+    leaveSubmit.disabled = false;
+    leaveSubmit.textContent = "SUBMIT LEAVE REQUEST";
+  }
+});
+async function loadMyLeaveRequests() {
+  const list = document.getElementById("my-leave-requests");
+  const user = auth.currentUser;
+  if (!list || !user) return;
+  try {
+    const requestsQuery = query(collection(db, "leaveRequests"), where("uid", "==", user.uid));
+    const snapshot = await getDocs(requestsQuery);
+    list.replaceChildren();
+    if (snapshot.empty) { list.innerHTML = '<div class="empty-state">You have not submitted any leave requests yet.</div>'; return; }
+    snapshot.docs
+      .map(item => ({ id: item.id, data: item.data() }))
+      .sort((a,b) => (b.data.submittedAt?.seconds || 0) - (a.data.submittedAt?.seconds || 0))
+      .forEach(item => {
+        const data = item.data;
+        const card = document.createElement("article");
+        card.className = "training-record";
+        const heading = document.createElement("h3");
+        heading.textContent = data.leaveType || "Leave request";
+        const details = document.createElement("p");
+        details.textContent = "Leave: " + data.startDate + " · Expected return: " + data.expectedReturnDate;
+        const statusLine = document.createElement("p");
+        statusLine.textContent = "Status: " + (data.status || "Pending").replace(/_/g, " ");
+        card.append(heading, details, statusLine);
+        list.appendChild(card);
+      });
+  } catch (error) {
+    console.error("Unable to load leave requests:", error);
+    list.innerHTML = '<div class="empty-state">Unable to load your leave requests. Check the leaveRequests security rules.</div>';
+  }
+}
 let currentDriverRef = null;
 let currentDriverData = null;
 let currentUser = null;
@@ -684,6 +789,7 @@ async function loadTraining() {
 async function setupTraining(user) {
   currentUser=user;
   try {
+    currentUser = user;
     const leadershipSnap=await getDoc(doc(db,"leadership",user.uid));
     currentLeadership=leadershipSnap.exists()?leadershipSnap.data():null;
     const role=currentLeadership?.role||"";
@@ -940,6 +1046,7 @@ onAuthStateChanged(auth, async (user) => {
     loginView.classList.add("hide");signedView.classList.add("show");
     showValue("profile-email",user.email,"Not available");
     await setupTraining(user);
+    await loadMyLeaveRequests();
     if (driverSnap.empty) {
       showValue("signed-email",user.displayName||user.email,"URF Leadership");
       signedStatus.textContent="Leadership access verified.";
