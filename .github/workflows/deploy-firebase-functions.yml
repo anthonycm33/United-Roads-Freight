@@ -42,7 +42,7 @@ jobs:
         run: npm install
 
       - name: Deploy leadership management function
-        run: firebase deploy --only functions:manageLeadership --project united-roads-freight --non-interactive
+        run: firebase deploy --only functions:manageLeadership --project united-roads-freight --non-interactive --force
 
       - name: Allow browser access to callable endpoint
         run: gcloud run services add-iam-policy-binding manageleadership --region us-central1 --member=allUsers --role=roles/run.invoker --project united-roads-freight
