@@ -1350,6 +1350,24 @@ async function loadDriverManagement() {
       list.innerHTML = '<div class="empty-state">No drivers are currently assigned to your department.</div>';
       return;
     }
+    const summary=document.createElement("div");
+    summary.className="profile-grid";
+    summary.style.margin="16px 0";
+    const metric=(label,value)=>{
+      const tile=document.createElement("div");tile.className="dash-card";
+      const caption=document.createElement("p");caption.className="muted";caption.textContent=label;
+      const number=document.createElement("h3");number.textContent=String(value);
+      tile.append(caption,number);summary.appendChild(tile);
+    };
+    const countStatus=value=>drivers.filter(item=>String(item.data.status||item.data.driverStatus||"Active").trim().toLowerCase()===value).length;
+    const reviewed=drivers.filter(item=>!!item.data.performanceRating).length;
+    const needsImprovement=drivers.filter(item=>item.data.performanceRating==="Needs Improvement").length;
+    metric("Total drivers",drivers.length);
+    metric("Active drivers",countStatus("active"));
+    metric("On leave",countStatus("on leave"));
+    metric("Reviews completed",reviewed);
+    metric("Needs improvement",needsImprovement);
+    list.before(summary);
     const render = () => {
       const term = (document.getElementById("driver-management-search").value || "").trim().toLowerCase();
       list.replaceChildren();
