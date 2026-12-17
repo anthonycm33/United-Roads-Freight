@@ -304,7 +304,7 @@ body.authenticated .panel{width:100%;padding:26px}
           <option value="admin">CEO / Administrator</option><option value="coo">Chief Operating Officer</option>
           <option value="hr">Human Resources</option><option value="chro">Chief Human Resources Officer</option>
           <option value="director_operations">Director of Operations</option><option value="operations_manager">Operations Manager</option>
-          <option value="department_manager">Department Manager</option><option value="trainer">Trainer</option>
+          <option value="cpro">Chief Public Relations Officer</option><option value="department_manager">Department Manager</option><option value="trainer">Trainer</option>
         </select>
         <label for="leadership-department">Department (required for Department Manager and Trainer)</label>
         <select id="leadership-department">
@@ -1130,7 +1130,7 @@ async function setupTraining(user) {
     const leadershipSnap=await getDoc(doc(db,"leadership",user.uid));
     currentLeadership=leadershipSnap.exists()?leadershipSnap.data():null;
     const role=currentLeadership?.role||"";
-    canManageCompanyEvents = ["admin","coo","public_relations","pr"].includes(role) ||
+    canManageCompanyEvents = ["admin","coo","cpro","public_relations","pr"].includes(role) ||
       (role==="department_manager" && currentLeadership?.department==="Public Relations");
     document.getElementById("event-management").style.display=canManageCompanyEvents?"block":"none";
     await loadCompanyEvents();
@@ -1198,7 +1198,7 @@ document.getElementById("training-create-form").addEventListener("submit",async 
 const leadershipRoleLabels = {
   admin:"CEO / Administrator",coo:"Chief Operating Officer",hr:"Human Resources",
   chro:"Chief Human Resources Officer",director_operations:"Director of Operations",
-  operations_manager:"Operations Manager",department_manager:"Department Manager",trainer:"Trainer"
+  operations_manager:"Operations Manager",cpro:"Chief Public Relations Officer",department_manager:"Department Manager",trainer:"Trainer"
 };
 const leadershipCall = async payload => (await manageLeadership(payload)).data;
 function leadershipCard(title, lines, buttonLabel, onButton) {
