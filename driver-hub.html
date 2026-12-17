@@ -1327,6 +1327,7 @@ onAuthStateChanged(auth, async (user) => {
     showValue("profile-email",user.email,"Not available");
     await setupTraining(user);
     await loadMyLeaveRequests();
+    await loadMyPromotionRequests();
     if (driverSnap.empty) {
       showValue("signed-email",user.displayName||user.email,"URF Leadership");
       signedStatus.textContent="Leadership access verified.";
