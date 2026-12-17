@@ -280,7 +280,7 @@ exports.linkTruckySteamId = onCall({
 }, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to link your Trucky account.");
   const steamId = cleanString(request.data?.steamId, "SteamID64", 17);
-  if (!/^\\d{17}$/.test(steamId)) {
+  if (!/^[0-9]{17}$/.test(steamId)) {
     throw new HttpsError("invalid-argument", "Enter a valid 17-digit SteamID64.");
   }
   const driverSnap = await db.collection("drivers")
