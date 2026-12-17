@@ -1203,6 +1203,18 @@ async function loadDriverManagement() {
         card.appendChild(meta);
         const edit = document.createElement("form");
         edit.className = "profile-grid";
+        const driverIdLabel=document.createElement("label");
+        driverIdLabel.className="profile-field";driverIdLabel.textContent="Driver ID";
+        const driverIdValue=document.createElement("strong");
+        driverIdValue.textContent=d.driverId||d.employeeId||"Not assigned";
+        driverIdLabel.appendChild(driverIdValue);edit.appendChild(driverIdLabel);
+        const joinedValue=d.joinDate||d.createdAt;
+        const joinedDate=joinedValue?.toDate?.()||(joinedValue?.seconds?new Date(joinedValue.seconds*1000):(typeof joinedValue==="string"?new Date(joinedValue+"T00:00:00"):null));
+        const joinedLabel=document.createElement("label");
+        joinedLabel.className="profile-field";joinedLabel.textContent="Member since";
+        const joinedText=document.createElement("strong");
+        joinedText.textContent=joinedDate&&!Number.isNaN(joinedDate.getTime())?joinedDate.toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"}):"Not recorded";
+        joinedLabel.appendChild(joinedText);edit.appendChild(joinedLabel);
         const addField = (labelText, field, value) => {
           const label = document.createElement("label");
           label.className = "profile-field";
