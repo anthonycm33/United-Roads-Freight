@@ -296,8 +296,6 @@ body.authenticated .panel{width:100%;padding:26px}
     </div>
     <h3>Current Leadership Team</h3>
     <div id="leadership-members" class="training-records"><div class="empty-state">Loading leadership team…</div></div>
-    <h3>Recent Leadership Audit History</h3>
-    <div id="leadership-history" class="training-records"><div class="empty-state">No history loaded.</div></div>
   </section>
   <div id="signed-status" class="status" role="status" aria-live="polite"></div>
 </div>
@@ -1182,9 +1180,7 @@ function leadershipCard(title, lines, buttonLabel, onButton) {
 }
 async function loadLeadershipAdministration(){
   const membersNode=document.getElementById("leadership-members");
-  const historyNode=document.getElementById("leadership-history");
   membersNode.innerHTML='<div class="empty-state">Loading leadership team…</div>';
-  historyNode.innerHTML='<div class="empty-state">Loading audit history…</div>';
   try{
     const result=await leadershipCall({operation:"list"});
     membersNode.replaceChildren();
@@ -1208,22 +1204,11 @@ async function loadLeadershipAdministration(){
       });
       membersNode.appendChild(card);
     });
-    historyNode.replaceChildren();
-    if(!result.history?.length)historyNode.innerHTML='<div class="empty-state">No leadership changes have been recorded yet.</div>';
-    (result.history||[]).forEach(item=>{
-      const date=item.createdAt?new Date(item.createdAt).toLocaleString():"Time unavailable";
-      historyNode.appendChild(leadershipCard((item.action||"change").toUpperCase()+" · "+date,[
-        "Target account: "+(item.targetUid||"Not recorded"),
-        "Changed by: "+(item.actorRole||"Executive")+" ("+(item.actorUid||"unknown")+")",
-        "Details: "+JSON.stringify(item.details||{})
-      ]));
-    });
   }catch(error){
     console.error("Leadership administration load error:",error);
     membersNode.innerHTML='<div class="empty-state"></div>';
     const errorBox=membersNode.querySelector(".empty-state");
     errorBox.textContent="Unable to load leadership data ("+(error.code||"unknown-error")+"): "+(error.message||"No error details returned.")+" Please share this message so the connection can be diagnosed.";
-    historyNode.replaceChildren();
   }
 }
 document.getElementById("leadership-search-form").addEventListener("submit",async event=>{
