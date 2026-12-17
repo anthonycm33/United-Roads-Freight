@@ -135,7 +135,7 @@ body.authenticated .panel{width:100%;padding:26px}
       <article class="dash-card"><h3>🎓 Training</h3><p>Mandatory driver training</p><p id="overview-training">Training details will appear when assigned.</p></article>
       <article class="dash-card"><h3>📅 Convoys & Events</h3><p>Company events and convoy information.</p><p>Event listings are not connected yet.</p></article>
     </div>
-    <div class="dash-card"><h3>📢 Company Information</h3><p>Check the Announcements section for company news. If a section has no records yet, it will say so rather than showing sample information.</p></div>
+    <div class="dash-card" id="overview-latest-announcement"><h3>📢 Latest Company Announcement</h3><div id="overview-announcement-content"><p class="muted">Loading the latest company announcement…</p></div><button type="button" class="secondary" id="overview-announcements-link">VIEW ALL ANNOUNCEMENTS</button></div>
   </section>
   <section id="view-profile" class="dash-section">
     <div class="eyebrow">Personal information</div><h2>My Driver Profile</h2>
@@ -1377,12 +1377,30 @@ function announcementCard(id,data,editable){
 }
 async function loadCompanyAnnouncements(){
  const feed=document.getElementById("announcement-feed");feed.replaceChildren();
- try{const snap=await getDocs(collection(db,"companyAnnouncements"));const records=snap.docs.map(d=>({id:d.id,data:d.data()})).sort((a,b)=>(b.data.createdAt?.toMillis?.()||0)-(a.data.createdAt?.toMillis?.()||0));
- const visible=records.filter(x=>x.data.status==="Published"||canManageCompanyEvents);
- if(!visible.length){feed.innerHTML='<div class="empty-state">No company announcements have been published yet.</div>';return;}
- visible.forEach(x=>feed.appendChild(announcementCard(x.id,x.data,canManageCompanyEvents)));
- }catch(e){console.error("Announcement load error:",e);feed.innerHTML='<div class="empty-state">Announcements could not be loaded. Firestore permissions need to be configured for companyAnnouncements.</div>';}
+ const overview=document.getElementById("overview-announcement-content");
+ try{
+  const snap=await getDocs(collection(db,"companyAnnouncements"));
+  const records=snap.docs.map(d=>({id:d.id,data:d.data()})).sort((a,b)=>(b.data.createdAt?.toMillis?.()||0)-(a.data.createdAt?.toMillis?.()||0));
+  const published=records.filter(x=>x.data.status==="Published");
+  const visible=records.filter(x=>x.data.status==="Published"||canManageCompanyEvents);
+  if(!visible.length)feed.innerHTML='<div class="empty-state">No company announcements have been published yet.</div>';
+  else visible.forEach(x=>feed.appendChild(announcementCard(x.id,x.data,canManageCompanyEvents)));
+  if(overview){
+   overview.replaceChildren();
+   if(published.length){
+    const latest=published[0].data;
+    const title=document.createElement("h4");title.textContent=latest.title||"Company Announcement";overview.appendChild(title);
+    const meta=document.createElement("p");meta.className="muted";const date=latest.createdAt?.toDate?.();meta.textContent=(latest.category||"Company News")+(date?" · "+date.toLocaleDateString():"");overview.appendChild(meta);
+    const body=document.createElement("p");body.textContent=latest.body||"";body.style.whiteSpace="pre-wrap";overview.appendChild(body);
+   }else{const empty=document.createElement("p");empty.className="muted";empty.textContent="No company announcements have been published yet.";overview.appendChild(empty);}
+  }
+ }catch(e){
+  console.error("Announcement load error:",e);
+  feed.innerHTML='<div class="empty-state">Announcements could not be loaded. Firestore permissions need to be configured for companyAnnouncements.</div>';
+  if(overview)overview.textContent="The latest announcement could not be loaded.";
+ }
 }
+document.getElementById("overview-announcements-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="announcements"]')?.click());
 document.getElementById("announcement-form").addEventListener("submit",async event=>{
  event.preventDefault();if(!canManageCompanyEvents)return;const status=document.getElementById("announcement-form-status"),button=document.getElementById("announcement-save");
  const value=id=>document.getElementById("announcement-"+id).value.trim();const data={title:value("title"),category:value("category"),body:value("body"),status:value("status"),updatedAt:serverTimestamp(),updatedBy:currentUser.uid};
