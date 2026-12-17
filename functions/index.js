@@ -69,18 +69,27 @@ exports.manageLeadership = onCall({
   const operation = data.operation;
 
   if (operation === "list") {
-    const [leadershipSnap, auditSnap] = await Promise.all([
+    const [leadershipSnap, auditSnap, driversSnap] = await Promise.all([
       db.collection("leadership").get(),
-      db.collection("leadershipAudit").orderBy("createdAt", "desc").limit(30).get()
+      db.collection("leadershipAudit").orderBy("createdAt", "desc").limit(30).get(),
+      db.collection("drivers").get()
     ]);
-    const members = leadershipSnap.docs.map(doc => ({
-      uid: doc.id,
-      role: doc.get("role") || "",
-      department: doc.get("department") || "",
-      title: doc.get("title") || "",
-      name: doc.get("name") || doc.get("displayName") || "",
-      email: doc.get("email") || ""
-    }));
+    const driverByUid = new Map();
+    driversSnap.docs.forEach(driverDoc => {
+      const driver = driverDoc.data();
+      if (driver.authUid) driverByUid.set(driver.authUid, driver);
+    });
+    const members = leadershipSnap.docs.map(doc => {
+      const driver = driverByUid.get(doc.id) || {};
+      return {
+        uid: doc.id,
+        role: doc.get("role") || "",
+        department: doc.get("department") || driver.department || driver.division || "",
+        title: doc.get("title") || "",
+        name: doc.get("name") || doc.get("displayName") || driver.name || driver.displayName || "",
+        email: doc.get("email") || driver.email || ""
+      };
+    });
     const history = auditSnap.docs.map(doc => {
       const item = doc.data();
       return {
