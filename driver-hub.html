@@ -1286,7 +1286,8 @@ function makeTrainingCard(record, recordId, canEdit) {
   const orientationDaysComplete=orientationChecks.length>=7&&orientationChecks.slice(0,7).every(Boolean);
   const roadTestPassed=String(record.roadTest?.result||"").trim().toUpperCase()==="PASSED"&&Number(record.roadTest?.total)>=80;
   const supervisorApproved=String(record.roadTest?.approvalStatus||"").trim().toUpperCase()==="APPROVED";
-  const trainingPassed=String(record.status||"").trim().toLowerCase()==="passed";
+  const normalizedTrainingStatus=String(record.status||record.trainingOutcome||record.outcome||"").trim().toLowerCase();
+  const trainingPassed=["passed","completed"].includes(normalizedTrainingStatus);
   if(trainingIsExecutive||trainingIsHR){
     const clearance=document.createElement("section");clearance.className="training-edit-form";
     const clearanceTitle=document.createElement("h3");clearanceTitle.textContent="Final Orientation Clearance";clearance.appendChild(clearanceTitle);
