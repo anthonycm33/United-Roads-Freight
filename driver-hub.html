@@ -184,6 +184,17 @@ body.authenticated .panel{width:100%;padding:26px}
         <p id="training-create-status" class="status" role="status" aria-live="polite"></p>
       </form>
     </div>
+    <div id="trainer-management-panel" class="dash-card" style="display:none;margin-top:20px">
+      <h3>Trainer Management · HR / Executive</h3>
+      <p class="muted">Search for an existing approved Driver Hub member and grant Trainer access. They will be assigned to the Training department and appear in the trainer selection list.</p>
+      <form id="trainer-management-form">
+        <label for="trainer-management-search">Search by name, email, or Driver ID</label>
+        <input id="trainer-management-search" type="search" maxlength="80" required placeholder="Enter a name, email, or driver ID">
+        <button id="trainer-management-search-button" type="submit">SEARCH APPROVED DRIVERS</button>
+      </form>
+      <div id="trainer-management-results" class="training-records" aria-live="polite"></div>
+      <p id="trainer-management-status" class="status" role="status" aria-live="polite"></p>
+    </div>
   </section>
   <section id="view-convoys" class="dash-section">
     <div class="eyebrow">Company calendar</div><h2>Convoys & Events</h2>
@@ -1496,6 +1507,7 @@ async function setupTraining(user) {
       await loadLeadershipAdministration();
     }
     trainingIsHR=["hr","chro","director_operations","operations_manager"].includes(role);
+    if(trainingIsExecutive||trainingIsHR) document.getElementById("trainer-management-panel").style.display="block";
     trainingIsTrainer=role==="trainer"&&currentLeadership?.department==="Training";
     const isDepartmentManager=role==="department_manager"&&!!currentLeadership?.department;
     if(trainingIsExecutive||trainingIsHR||isDepartmentManager){
@@ -1556,7 +1568,44 @@ const leadershipRoleLabels = {
   chro:"Chief Human Resources Officer",director_operations:"Director of Operations",
   operations_manager:"Operations Manager",cpro:"Chief Public Relations Officer",department_manager:"Department Manager",trainer:"Trainer"
 };
+
 const leadershipCall = async payload => (await manageLeadership(payload)).data;
+document.getElementById("trainer-management-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const term=document.getElementById("trainer-management-search").value.trim();
+  const button=document.getElementById("trainer-management-search-button");
+  const results=document.getElementById("trainer-management-results");
+  const status=document.getElementById("trainer-management-status");
+  if(!term)return;
+  button.disabled=true;button.textContent="SEARCHING…";status.textContent="";
+  results.innerHTML='<div class="empty-state">Searching approved drivers…</div>';
+  try {
+    const data=await leadershipCall({operation:"findTrainerCandidates",term});
+    results.replaceChildren();
+    if(!data.drivers?.length){results.innerHTML='<div class="empty-state">No eligible approved drivers found. Members who already hold another leadership role are excluded.</div>';return;}
+    data.drivers.forEach(driver=>{
+      const card=leadershipCard(driver.name||"URF Driver",[
+        "Email: "+(driver.email||"Not recorded"),
+        "Driver ID: "+(driver.driverId||"Not recorded")
+      ],"ADD AS TRAINER",async()=>{
+        if(!confirm("Grant "+(driver.name||"this member")+" Trainer access in the Training department?"))return;
+        status.textContent="Adding trainer access…";
+        try {
+          const result=await leadershipCall({operation:"appointTrainer",uid:driver.uid});
+          status.textContent=result.message||"Trainer added.";
+          card.querySelector("button").disabled=true;
+          card.querySelector("button").textContent="TRAINER ADDED";
+        } catch(error) { status.textContent=error.message||"Unable to add trainer."; }
+      });
+      results.appendChild(card);
+    });
+  } catch(error) {
+    console.error("Trainer search failed:",error);
+    results.innerHTML='<div class="empty-state"></div>';
+    results.querySelector(".empty-state").textContent=(error.code||"error")+": "+(error.message||"Unable to search drivers.");
+  } finally {button.disabled=false;button.textContent="SEARCH APPROVED DRIVERS";}
+});
+
 function leadershipCard(title, lines, buttonLabel, onButton) {
   const card=document.createElement("article");card.className="training-record";
   const heading=document.createElement("h3");heading.textContent=title;card.appendChild(heading);
