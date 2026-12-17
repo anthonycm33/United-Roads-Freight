@@ -150,7 +150,9 @@ exports.manageLeadership = onCall({
       throw new HttpsError("failed-precondition", "You cannot change your own CEO/COO access here.");
     }
 
-    const department = data.department == null ? "" : String(data.department).trim();
+    const department = data.department == null || !String(data.department).trim()
+      ? (role === "cpro" ? "Public Relations" : "")
+      : String(data.department).trim();
     const title = data.title == null ? "" : String(data.title).trim();
     if (department && !ALLOWED_DEPARTMENTS.has(department)) {
       throw new HttpsError("invalid-argument", "Choose a valid company department.");
