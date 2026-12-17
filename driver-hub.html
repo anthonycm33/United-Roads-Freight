@@ -1613,6 +1613,12 @@ async function setupTraining(user) {
       const trainerSelect=document.getElementById("training-trainer-select");
       const trainerSnap=await getDocs(query(collection(db,"leadership"),where("role","==","trainer"),where("department","==","Training")));
       trainingDirectory=trainerSnap.docs.map(d=>{const data=d.data();return {uid:d.id,name:data.displayName||data.name||data.trainerName||data.username||("Trainer ("+d.id.slice(0,6)+")")};});
+      // CEO / COO can be selected as instructors without replacing their executive role.
+      if(trainingIsExecutive&&!trainingDirectory.some(person=>person.uid===user.uid)){
+        const executiveName=currentLeadership?.name||currentLeadership?.displayName||user.displayName||user.email||"Executive";
+        const executiveTitle=role==="admin"?"CEO / Administrator":"Chief Operating Officer";
+        trainingDirectory.push({uid:user.uid,name:executiveName+" ("+executiveTitle+")"});
+      }
       trainingDirectory.sort((a,b)=>a.name.localeCompare(b.name));
       trainingDirectory.forEach(person=>{const option=document.createElement("option");option.value=person.uid;option.textContent=person.name;option.dataset.name=person.name;trainerSelect.appendChild(option);});
       if(!trainingDirectory.length){const option=document.createElement("option");option.disabled=true;option.textContent="No Training department trainers found";trainerSelect.appendChild(option);}
