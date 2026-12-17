@@ -1706,8 +1706,31 @@ async function loadApplications() {
       const fields=[["Email",data.email],["Discord",data.discord],["Age",data.age],["ATS experience",data.atsExperience],["ETS2 experience",data.etsExperience],["Preferred game",data.game],["Previous VTC",data.previousVtc],["Previous VTC names",data.previousVtcNames],["Driving experience",data.drivingExperience],["Driving platform",data.drivingPlatform],["Scheduled convoys",data.scheduledConvoys],["Convoy instructions",data.convoyRules],["Single-player interest",data.singlePlayerInterest],["Realistic driving",data.realisticDriving],["Available days",data.availableDays],["Available times",data.availableTimes],["Company events",data.companyEvents],["Mileage policy",data.mileagePolicy],["Reason for joining",data.reasonForJoining],["Professionalism",data.professionalism],["Handling disagreements",data.conflictHandling],["Driver Handbook agreement",data.handbookAgreement],["Respectful conduct",data.respectAgreement],["Heard about URF",data.heardAboutUs],["Additional information",data.additionalInfo]];
       fields.forEach(([label,value])=>{const item=document.createElement("div");item.className="profile-field";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=safeText(value);item.append(small,strong);details.appendChild(item);});
       card.appendChild(details);
-      const notesLabel=document.createElement("label");notesLabel.textContent="HR review notes";
-      const notes=document.createElement("textarea");notes.rows=2;notes.maxLength=1000;notes.placeholder="Optional notes for the applicant record";notesLabel.appendChild(notes);card.appendChild(notesLabel);
+      const reviewHeading=document.createElement("h3");reviewHeading.textContent="Internal HR Review";card.appendChild(reviewHeading);
+      const interviewLabel=document.createElement("label");interviewLabel.textContent="Interview result";
+      const interviewResult=document.createElement("select");
+      [["not_scheduled","Not scheduled"],["pending","Awaiting interview"],["passed","Interview passed"],["follow_up","Follow-up required"],["unsuitable","Not suitable"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;interviewResult.appendChild(option);});
+      interviewResult.value=data.interviewResult||"not_scheduled";interviewLabel.appendChild(interviewResult);card.appendChild(interviewLabel);
+      const notesLabel=document.createElement("label");notesLabel.textContent="Private HR comments (not visible to applicant)";
+      const notes=document.createElement("textarea");notes.rows=3;notes.maxLength=2000;notes.placeholder="Record interview feedback, concerns, strengths, or follow-up actions.";notes.value=data.internalNotes||data.reviewNotes||"";notesLabel.appendChild(notes);card.appendChild(notesLabel);
+      const saveReview=document.createElement("button");saveReview.type="button";saveReview.className="secondary";saveReview.textContent="SAVE HR REVIEW";
+      const reviewMessage=document.createElement("p");reviewMessage.className="status";
+      saveReview.addEventListener("click",async()=>{
+        saveReview.disabled=true;saveReview.textContent="SAVING…";reviewMessage.textContent="";
+        try{
+          await updateDoc(doc(db,"applications",applicationDoc.id),{
+            interviewResult:interviewResult.value,
+            internalNotes:notes.value.trim(),
+            reviewUpdatedBy:currentUser.uid,
+            reviewUpdatedAt:serverTimestamp()
+          });
+          reviewMessage.textContent="Internal HR review saved.";
+        }catch(error){
+          console.error("HR review save error:",error);
+          reviewMessage.textContent="Could not save HR review. Check Firestore application update permissions.";
+        }finally{saveReview.disabled=false;saveReview.textContent="SAVE HR REVIEW";}
+      });
+      card.append(saveReview,reviewMessage);
       const actions=document.createElement("div");actions.className="profile-grid";
       const approve=document.createElement("button");approve.type="button";approve.textContent="APPROVE & CREATE DRIVER";
       const reject=document.createElement("button");reject.type="button";reject.className="secondary";reject.textContent="REJECT APPLICATION";
@@ -1742,7 +1765,8 @@ async function loadApplications() {
           }
           batch.update(applicationRef,{
             status:decision,reviewedBy:currentUser.uid,reviewedAt:serverTimestamp(),
-            reviewNotes:notes.value.trim()
+            interviewResult:interviewResult.value,
+            internalNotes:notes.value.trim()
           });
           await batch.commit();
           message.textContent=decision==="approved"?"Approved. Driver profile created.":"Application rejected.";
@@ -2293,7 +2317,7 @@ onAuthStateChanged(auth, async (user) => {
           const applicationStatus=String(applicationData.status||"pending").toLowerCase();
           statusValue.textContent=applicationStatus==="pending"?"Pending HR Review":applicationStatus.charAt(0).toUpperCase()+applicationStatus.slice(1);
           if(applicationStatus==="pending") statusMessage.textContent="Your application has been received and is waiting for HR review. You can sign in here later to check for updates.";
-          else if(applicationStatus==="rejected") statusMessage.textContent=applicationData.reviewNotes?"HR review notes: "+applicationData.reviewNotes:"Your application was not approved. Please contact URF HR if you have questions.";
+          else if(applicationStatus==="rejected") statusMessage.textContent=applicationData.applicantMessage||"Your application was not approved. Please contact URF HR if you have questions.";
           else statusMessage.textContent="Your application has been updated. If approved, sign out and sign back in to access the Driver Hub.";
         }
       }catch(applicationError){
