@@ -182,7 +182,31 @@ body.authenticated .panel{width:100%;padding:26px}
       </form>
     </div>
   </section>
-  <section id="view-convoys" class="dash-section"><div class="eyebrow">Company calendar</div><h2>Convoys & Events</h2><div class="empty-state">There are no convoy or event records connected to the Driver Hub yet.</div></section>
+  <section id="view-convoys" class="dash-section">
+    <div class="eyebrow">Company calendar</div><h2>Convoys & Events</h2>
+    <p class="muted">View upcoming company convoys, community events, and past activities.</p>
+    <div id="event-management" class="dash-card" style="display:none;margin-bottom:18px">
+      <h3 id="event-form-heading">Create a Company Event</h3>
+      <form id="event-form">
+        <input id="event-edit-id" type="hidden">
+        <label for="event-title">Event name</label><input id="event-title" maxlength="120" required>
+        <label for="event-type">Event type</label><select id="event-type" required><option value="Company Convoy">Company Convoy</option><option value="Community Event">Community Event</option><option value="Meeting">Company Meeting</option><option value="Training Event">Training Event</option><option value="Other">Other</option></select>
+        <label for="event-game">Game</label><select id="event-game" required><option>American Truck Simulator</option><option>Euro Truck Simulator 2</option><option>Both</option><option>Other</option></select>
+        <label for="event-platform">Platform</label><select id="event-platform" required><option>SCS Convoy</option><option>Single-player</option><option>Both</option><option>Other</option></select>
+        <label for="event-date">Date</label><input id="event-date" type="date" required>
+        <label for="event-time">Start time</label><input id="event-time" type="time" required>
+        <label for="event-timezone">Time zone</label><input id="event-timezone" maxlength="60" placeholder="e.g. Eastern Time (ET)" required>
+        <label for="event-location">Meeting location / server details</label><input id="event-location" maxlength="180" required>
+        <label for="event-route">Route / destination (optional)</label><input id="event-route" maxlength="180">
+        <label for="event-description">Instructions / details</label><textarea id="event-description" rows="4" maxlength="1800" required></textarea>
+        <label for="event-status">Status</label><select id="event-status"><option>Scheduled</option><option>Cancelled</option></select>
+        <button id="event-save" type="submit">PUBLISH EVENT</button><button id="event-cancel-edit" class="secondary" type="button" style="display:none">CANCEL EDIT</button>
+        <p id="event-form-status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+    <h3>Upcoming Events</h3><div id="upcoming-events" class="training-records"><div class="empty-state">Loading events…</div></div>
+    <h3 style="margin-top:22px">Past Events</h3><div id="past-events" class="training-records"><div class="empty-state">No past events yet.</div></div>
+  </section>
   <section id="view-requests" class="dash-section">
     <div class="eyebrow">Member services</div><h2>Requests</h2>
     <p class="muted">Submit a Leave of Absence request for review by HR or executive leadership. Please provide accurate dates and enough information for the team to review your request.</p>
@@ -326,7 +350,8 @@ import {
   updateDoc,
   addDoc,
   serverTimestamp,
-  writeBatch
+  writeBatch,
+  deleteDoc
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 const firebaseConfig = {
   apiKey: "AIzaSyA3KQV_l4SH5T2CNx5CA-P4HEo7GFa4sx4",
@@ -709,6 +734,7 @@ let currentDriverRef = null;
 let currentDriverData = null;
 let currentUser = null;
 let currentLeadership = null;
+let canManageCompanyEvents = false;
 let trainingIsExecutive = false;
 let trainingIsHR = false;
 let trainingIsTrainer = false;
@@ -1104,6 +1130,10 @@ async function setupTraining(user) {
     const leadershipSnap=await getDoc(doc(db,"leadership",user.uid));
     currentLeadership=leadershipSnap.exists()?leadershipSnap.data():null;
     const role=currentLeadership?.role||"";
+    canManageCompanyEvents = ["admin","coo","public_relations","pr"].includes(role) ||
+      (role==="department_manager" && currentLeadership?.department==="Public Relations");
+    document.getElementById("event-management").style.display=canManageCompanyEvents?"block":"none";
+    await loadCompanyEvents();
     trainingIsExecutive=["admin","coo"].includes(role);
     if(trainingIsExecutive){
       document.getElementById("leadership-nav").style.display="inline-block";
@@ -1321,6 +1351,69 @@ document.getElementById("member-profile-form").addEventListener("submit", async 
     saveButton.textContent = "SAVE MY DETAILS";
   }
 });
+
+
+function resetEventForm(){
+  document.getElementById("event-form").reset();
+  document.getElementById("event-edit-id").value="";
+  document.getElementById("event-form-heading").textContent="Create a Company Event";
+  document.getElementById("event-save").textContent="PUBLISH EVENT";
+  document.getElementById("event-cancel-edit").style.display="none";
+  document.getElementById("event-form-status").textContent="";
+}
+function eventCard(id,data,editable){
+  const card=document.createElement("article");card.className="dash-card";
+  const heading=document.createElement("h3");heading.textContent=data.title||"Company Event";card.appendChild(heading);
+  const details=[
+    (data.type||"Event")+" · "+(data.game||"Game not specified")+" · "+(data.platform||"Platform not specified"),
+    "Date: "+(data.date||"Not set")+" at "+(data.time||"Time not set")+" ("+(data.timezone||"Time zone not set")+")",
+    "Meeting: "+(data.location||"Details to be announced"),
+    data.route?"Route: "+data.route:"",
+    data.description||""
+  ];
+  details.filter(Boolean).forEach(value=>{const p=document.createElement("p");p.className="muted";p.textContent=value;card.appendChild(p);});
+  if(data.status==="Cancelled"){const p=document.createElement("p");p.textContent="CANCELLED";p.style.fontWeight="700";card.appendChild(p);}
+  if(editable){
+    const edit=document.createElement("button");edit.type="button";edit.className="secondary";edit.textContent="EDIT EVENT";
+    edit.addEventListener("click",()=>{
+      document.getElementById("event-edit-id").value=id;
+      for(const [field,key] of [["title","title"],["type","type"],["game","game"],["platform","platform"],["date","date"],["time","time"],["timezone","timezone"],["location","location"],["route","route"],["description","description"],["status","status"]])document.getElementById("event-"+field).value=data[key]||"";
+      document.getElementById("event-form-heading").textContent="Edit Company Event";
+      document.getElementById("event-save").textContent="SAVE EVENT CHANGES";
+      document.getElementById("event-cancel-edit").style.display="inline-block";
+      document.getElementById("event-management").scrollIntoView({behavior:"smooth"});
+    });card.appendChild(edit);
+    const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="DELETE EVENT";
+    remove.addEventListener("click",async()=>{if(!confirm("Delete this event permanently?"))return;try{await deleteDoc(doc(db,"companyEvents",id));await loadCompanyEvents();}catch(e){console.error(e);alert("Unable to delete event. Check Firestore permissions.");}});card.appendChild(remove);
+  }
+  return card;
+}
+async function loadCompanyEvents(){
+  const upcoming=document.getElementById("upcoming-events"),past=document.getElementById("past-events");
+  upcoming.replaceChildren();past.replaceChildren();
+  try{
+    const snap=await getDocs(collection(db,"companyEvents"));
+    const records=snap.docs.map(d=>({id:d.id,data:d.data()})).sort((a,b)=>(a.data.date||"").localeCompare(b.data.date||"")||(a.data.time||"").localeCompare(b.data.time||""));
+    const today=new Date().toISOString().slice(0,10);
+    const future=records.filter(x=>(x.data.date||"")>=today);
+    const previous=records.filter(x=>(x.data.date||"")<today);
+    if(!future.length)upcoming.innerHTML='<div class="empty-state">No upcoming events are scheduled. Check back soon.</div>';
+    if(!previous.length)past.innerHTML='<div class="empty-state">No past events yet.</div>';
+    future.forEach(x=>upcoming.appendChild(eventCard(x.id,x.data,canManageCompanyEvents)));
+    previous.reverse().forEach(x=>past.appendChild(eventCard(x.id,x.data,canManageCompanyEvents)));
+  }catch(error){console.error("Event load error:",error);upcoming.innerHTML='<div class="empty-state">Events could not be loaded. Firestore permissions need to be configured for companyEvents.</div>';}
+}
+document.getElementById("event-form").addEventListener("submit",async event=>{
+  event.preventDefault();const status=document.getElementById("event-form-status"),button=document.getElementById("event-save");
+  if(!canManageCompanyEvents){status.textContent="You do not have permission to manage company events.";return;}
+  const value=id=>document.getElementById("event-"+id).value.trim();
+  const data={title:value("title"),type:value("type"),game:value("game"),platform:value("platform"),date:value("date"),time:value("time"),timezone:value("timezone"),location:value("location"),route:value("route"),description:value("description"),status:value("status")||"Scheduled",updatedAt:serverTimestamp(),updatedBy:currentUser.uid};
+  button.disabled=true;status.textContent="Saving event…";
+  try{const id=value("edit-id");if(id)await updateDoc(doc(db,"companyEvents",id),data);else await addDoc(collection(db,"companyEvents"),{...data,createdAt:serverTimestamp(),createdBy:currentUser.uid});resetEventForm();status.textContent="Event saved and published.";await loadCompanyEvents();}
+  catch(error){console.error("Event save error:",error);status.textContent="Could not save event. Check Firestore permissions for the PR Team."; }
+  finally{button.disabled=false;}
+});
+document.getElementById("event-cancel-edit").addEventListener("click",resetEventForm);
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
