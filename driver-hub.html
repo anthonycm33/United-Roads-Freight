@@ -1921,7 +1921,7 @@ const truckyLinkButton = document.getElementById("trucky-link-submit");
 if (truckyLinkButton) {
   truckyLinkButton.addEventListener("click", async () => {
     const steamId = (truckySteamInput?.value || "").trim();
-    if (!/^\\d{17}$/.test(steamId)) {
+    if (!/^[0-9]{17}$/.test(steamId)) {
       truckyLinkStatus.textContent = "Please enter a valid 17-digit SteamID64.";
       return;
     }
