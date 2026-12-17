@@ -1031,31 +1031,39 @@ function makeTrainingCard(record, recordId, canEdit) {
   const fill = document.createElement("div"); fill.className = "progress-fill"; fill.style.width = progress + "%";
   track.appendChild(fill); card.appendChild(track);
 
-  const dayHeading = document.createElement("h3");
-  dayHeading.textContent = "Mandatory seven-day training checklist";
-  card.appendChild(dayHeading);
-  const dayList = document.createElement("div");
-  dayList.className = "training-days";
   const dayInputs = [];
-  trainingDays.forEach((day, index) => {
-    const label = document.createElement("label");
-    label.style.display = "flex";
-    label.style.alignItems = "center";
-    label.style.gap = "10px";
-    label.style.margin = "9px 0";
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.checked = !!checks[index];
-    checkbox.disabled = !canEdit;
-    checkbox.style.width = "auto";
-    checkbox.style.margin = "0";
-    const text = document.createElement("span");
-    text.textContent = "Day " + (index + 1) + " — " + day;
-    label.append(checkbox, text);
-    dayList.appendChild(label);
-    dayInputs.push(checkbox);
-  });
-  card.appendChild(dayList);
+  const orientationChecklistComplete = checks.length >= 7 && checks.slice(0, 7).every(Boolean);
+  if (orientationChecklistComplete) {
+    const completedMessage = document.createElement("p");
+    completedMessage.className = "status";
+    completedMessage.textContent = "Seven-day orientation checklist completed.";
+    card.appendChild(completedMessage);
+  } else {
+    const dayHeading = document.createElement("h3");
+    dayHeading.textContent = "Mandatory seven-day training checklist";
+    card.appendChild(dayHeading);
+    const dayList = document.createElement("div");
+    dayList.className = "training-days";
+    trainingDays.forEach((day, index) => {
+      const label = document.createElement("label");
+      label.style.display = "flex";
+      label.style.alignItems = "center";
+      label.style.gap = "10px";
+      label.style.margin = "9px 0";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = !!checks[index];
+      checkbox.disabled = !canEdit;
+      checkbox.style.width = "auto";
+      checkbox.style.margin = "0";
+      const text = document.createElement("span");
+      text.textContent = "Day " + (index + 1) + " — " + day;
+      label.append(checkbox, text);
+      dayList.appendChild(label);
+      dayInputs.push(checkbox);
+    });
+    card.appendChild(dayList);
+  }
 
   const trainer = document.createElement("p"); trainer.textContent = "Trainer: " + safeText(record.trainerName); card.appendChild(trainer);
   const notes = document.createElement("p"); notes.textContent = "Trainer notes: " + safeText(record.notes); card.appendChild(notes);
