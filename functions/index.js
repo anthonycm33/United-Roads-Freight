@@ -270,3 +270,33 @@ exports.manageLeadership = onCall({
     );
   }
 });
+
+ 
+// Allows an authenticated URF driver to submit only their own SteamID64.
+// Trucky membership is verified separately by the server-side sync.
+exports.linkTruckySteamId = onCall({
+  region: "us-central1",
+  invoker: "public"
+}, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to link your Trucky account.");
+  const steamId = cleanString(request.data?.steamId, "SteamID64", 17);
+  if (!/^\\d{17}$/.test(steamId)) {
+    throw new HttpsError("invalid-argument", "Enter a valid 17-digit SteamID64.");
+  }
+  const driverSnap = await db.collection("drivers")
+    .where("authUid", "==", request.auth.uid).limit(1).get();
+  if (driverSnap.empty) {
+    throw new HttpsError("permission-denied", "An approved URF driver profile is required.");
+  }
+  const duplicateSnap = await db.collection("drivers")
+    .where("truckySteamId", "==", steamId).limit(2).get();
+  if (duplicateSnap.docs.some(doc => doc.get("authUid") !== request.auth.uid)) {
+    throw new HttpsError("already-exists", "That SteamID64 is already linked to another URF driver.");
+  }
+  await driverSnap.docs[0].ref.update({
+    truckySteamId: steamId,
+    truckyLinkStatus: "pending_verification",
+    truckyLinkedAt: FieldValue.serverTimestamp()
+  });
+  return { success: true, message: "SteamID64 saved. Your Trucky membership is awaiting verification." };
+});
