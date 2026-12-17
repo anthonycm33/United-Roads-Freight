@@ -1033,12 +1033,7 @@ function makeTrainingCard(record, recordId, canEdit) {
 
   const dayInputs = [];
   const orientationChecklistComplete = checks.length >= 7 && checks.slice(0, 7).every(Boolean);
-  if (orientationChecklistComplete) {
-    const completedMessage = document.createElement("p");
-    completedMessage.className = "status";
-    completedMessage.textContent = "Seven-day orientation checklist completed.";
-    card.appendChild(completedMessage);
-  } else {
+  if (!orientationChecklistComplete) {
     const dayHeading = document.createElement("h3");
     dayHeading.textContent = "Mandatory seven-day training checklist";
     card.appendChild(dayHeading);
