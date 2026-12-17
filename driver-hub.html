@@ -183,6 +183,32 @@ body.authenticated .panel{width:100%;padding:26px}
       </form>
     </div>
     <div class="dash-card">
+      <h3>Request a Promotion</h3>
+      <p class="muted">Use this form to request consideration for your next company rank or department position. HR and executive leadership will review your request.</p>
+      <form id="promotion-request-form">
+        <label for="promotion-current-rank">Current rank / position</label>
+        <input id="promotion-current-rank" type="text" maxlength="100" placeholder="Your current rank or position" required>
+        <label for="promotion-requested-rank">Rank / position you are requesting</label>
+        <input id="promotion-requested-rank" type="text" maxlength="100" placeholder="The rank or position you would like to be considered for" required>
+        <label for="promotion-reason">Why should you be considered?</label>
+        <textarea id="promotion-reason" rows="5" maxlength="1800" placeholder="Explain why you are ready for this promotion." required></textarea>
+        <label for="promotion-achievements">Experience, contributions, and achievements (optional)</label>
+        <textarea id="promotion-achievements" rows="4" maxlength="1200" placeholder="List your contributions, training completed, leadership experience, or other achievements."></textarea>
+        <button id="promotion-submit" type="submit">SUBMIT PROMOTION REQUEST</button>
+        <p id="promotion-request-status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+    <div class="dash-card">
+      <h3>My Promotion Requests</h3>
+      <div id="my-promotion-requests" class="training-records"><div class="empty-state">Your submitted promotion requests will appear here.</div></div>
+    </div>
+    <div id="promotion-review-panel" class="dash-card" style="display:none;margin-top:18px">
+      <h3>Promotion Requests · HR / Executive Review</h3>
+      <p class="muted">Review promotion requests and record an approval or rejection decision.</p>
+      <div id="all-promotion-requests" class="training-records"><div class="empty-state">Loading promotion requests…</div></div>
+      <p id="promotion-review-status" class="status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="dash-card">
       <h3>My Leave Requests</h3>
       <div id="my-leave-requests" class="training-records"><div class="empty-state">Your submitted requests will appear here.</div></div>
     </div>
@@ -382,6 +408,7 @@ leaveForm.addEventListener("submit", async event => {
     leaveEnd.min = "";
     leaveStatus.textContent = "Your Leave of Absence request has been submitted for review.";
     await loadMyLeaveRequests();
+    await loadMyPromotionRequests();
   } catch (error) {
     console.error("Leave request submission error:", error);
     leaveStatus.textContent = error.code === "permission-denied"
@@ -392,6 +419,153 @@ leaveForm.addEventListener("submit", async event => {
     leaveSubmit.textContent = "SUBMIT LEAVE REQUEST";
   }
 });
+const promotionForm = document.getElementById("promotion-request-form");
+const promotionStatus = document.getElementById("promotion-request-status");
+const promotionSubmit = document.getElementById("promotion-submit");
+promotionForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const user = auth.currentUser;
+  if (!user) { promotionStatus.textContent = "Please sign in again before submitting."; return; }
+  promotionSubmit.disabled = true;
+  promotionSubmit.textContent = "SUBMITTING…";
+  promotionStatus.textContent = "";
+  try {
+    const memberName = currentDriverData?.name || currentDriverData?.displayName || currentLeadership?.name || user.displayName || user.email || "URF Member";
+    await addDoc(collection(db, "promotionRequests"), {
+      uid: user.uid,
+      memberName,
+      email: user.email || "",
+      driverId: currentDriverData?.driverId || currentDriverData?.employeeId || "",
+      department: currentDriverData?.department || currentDriverData?.division || currentLeadership?.department || "Company-wide",
+      currentRank: document.getElementById("promotion-current-rank").value.trim(),
+      requestedRank: document.getElementById("promotion-requested-rank").value.trim(),
+      reason: document.getElementById("promotion-reason").value.trim(),
+      achievements: document.getElementById("promotion-achievements").value.trim(),
+      status: "Pending",
+      submittedAt: serverTimestamp()
+    });
+    promotionForm.reset();
+    promotionStatus.textContent = "Your promotion request has been submitted to HR and executive leadership.";
+    await loadMyPromotionRequests();
+  } catch (error) {
+    console.error("Promotion request submission error:", error);
+    promotionStatus.textContent = error.code === "permission-denied"
+      ? "Firestore is not yet allowing promotion requests. Add the promotionRequests security rule, then try again."
+      : "Unable to submit your promotion request right now. Please try again or contact HR.";
+  } finally {
+    promotionSubmit.disabled = false;
+    promotionSubmit.textContent = "SUBMIT PROMOTION REQUEST";
+  }
+});
+
+async function loadMyPromotionRequests() {
+  const list = document.getElementById("my-promotion-requests");
+  const user = auth.currentUser;
+  if (!list || !user) return;
+  try {
+    const snapshot = await getDocs(query(collection(db, "promotionRequests"), where("uid", "==", user.uid)));
+    list.replaceChildren();
+    if (snapshot.empty) {
+      list.innerHTML = '<div class="empty-state">You have not submitted any promotion requests yet.</div>';
+      return;
+    }
+    snapshot.docs.map(item => item.data())
+      .sort((a,b) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0))
+      .forEach(data => {
+        const card = document.createElement("article");
+        card.className = "training-record";
+        const heading = document.createElement("h3");
+        heading.textContent = data.currentRank + " → " + data.requestedRank;
+        const details = document.createElement("p");
+        details.textContent = "Submitted: " + (data.submittedAt?.toDate ? data.submittedAt.toDate().toLocaleDateString() : "Just now");
+        const state = document.createElement("p");
+        state.textContent = "Status: " + (data.status || "Pending") + (data.reviewNotes ? " · Review notes: " + data.reviewNotes : "");
+        card.append(heading, details, state);
+        list.appendChild(card);
+      });
+  } catch (error) {
+    console.error("Unable to load promotion requests:", error);
+    list.innerHTML = '<div class="empty-state">Unable to load your promotion requests. Check the promotionRequests security rules.</div>';
+  }
+}
+
+async function loadAllPromotionRequests() {
+  const panel = document.getElementById("promotion-review-panel");
+  const list = document.getElementById("all-promotion-requests");
+  const statusNode = document.getElementById("promotion-review-status");
+  if (!panel || !list || !(trainingIsExecutive || trainingIsHR)) return;
+  panel.style.display = "block";
+  list.innerHTML = '<div class="empty-state">Loading promotion requests…</div>';
+  try {
+    const snapshot = await getDocs(collection(db, "promotionRequests"));
+    const requests = snapshot.docs.map(item => ({id:item.id,data:item.data()}))
+      .sort((a,b) => (b.data.submittedAt?.seconds || 0) - (a.data.submittedAt?.seconds || 0));
+    list.replaceChildren();
+    if (!requests.length) {
+      list.innerHTML = '<div class="empty-state">There are no promotion requests to review.</div>';
+      return;
+    }
+    requests.forEach(({id,data}) => {
+      const card = document.createElement("article");
+      card.className = "training-record";
+      const heading = document.createElement("h3");
+      heading.textContent = data.memberName || data.email || "URF Member";
+      const rankLine = document.createElement("p");
+      rankLine.textContent = "Current rank: " + (data.currentRank || "Not provided") + " · Requested: " + (data.requestedRank || "Not provided");
+      const department = document.createElement("p");
+      department.textContent = "Department: " + (data.department || "Not recorded") + " · Driver ID: " + (data.driverId || "Not recorded");
+      const reason = document.createElement("p");
+      reason.textContent = "Reason: " + (data.reason || "Not provided");
+      const achievements = document.createElement("p");
+      achievements.textContent = "Experience / achievements: " + (data.achievements || "Not provided");
+      const state = document.createElement("p");
+      state.textContent = "Status: " + (data.status || "Pending") + (data.reviewNotes ? " · Review notes: " + data.reviewNotes : "");
+      card.append(heading, rankLine, department, reason, achievements, state);
+      if ((data.status || "Pending").toLowerCase() === "pending") {
+        const actions = document.createElement("div");
+        actions.style.display = "grid";
+        actions.style.gridTemplateColumns = "repeat(2,minmax(0,1fr))";
+        actions.style.gap = "10px";
+        const approve = document.createElement("button");
+        approve.type = "button";
+        approve.textContent = "APPROVE";
+        const reject = document.createElement("button");
+        reject.type = "button";
+        reject.className = "secondary";
+        reject.textContent = "REJECT";
+        const decide = async decision => {
+          const notes = window.prompt("Optional review notes for this " + decision.toLowerCase() + " decision:", "");
+          if (notes === null) return;
+          approve.disabled = true;
+          reject.disabled = true;
+          statusNode.textContent = "Saving decision…";
+          try {
+            await updateDoc(doc(db, "promotionRequests", id), {
+              status: decision, reviewedAt: serverTimestamp(), reviewedBy: currentUser.uid, reviewNotes: notes.trim()
+            });
+            statusNode.textContent = "Promotion request " + decision.toLowerCase() + ".";
+            await loadAllPromotionRequests();
+            await loadMyPromotionRequests();
+          } catch (error) {
+            console.error("Promotion request review error:", error);
+            statusNode.textContent = error.code === "permission-denied" ? "Firebase denied this review. Confirm your account has HR or executive access and the promotionRequests update rule is published." : "Unable to save the decision. Please try again.";
+            approve.disabled = false;
+            reject.disabled = false;
+          }
+        };
+        approve.addEventListener("click", () => decide("Approved"));
+        reject.addEventListener("click", () => decide("Rejected"));
+        actions.append(approve, reject);
+        card.appendChild(actions);
+      }
+      list.appendChild(card);
+    });
+  } catch (error) {
+    console.error("Unable to load promotion requests:", error);
+    list.innerHTML = '<div class="empty-state">Unable to load requests. HR / executive Firestore read permissions are required.</div>';
+  }
+}
+
 async function loadAllLeaveRequests() {
   const panel = document.getElementById("leave-review-panel");
   const list = document.getElementById("all-leave-requests");
@@ -935,6 +1109,7 @@ async function setupTraining(user) {
     }
     await loadTraining();
     if(trainingIsExecutive||trainingIsHR) await loadAllLeaveRequests();
+    if(trainingIsExecutive||trainingIsHR) await loadAllPromotionRequests();
   } catch(error){console.error("Training setup error:",error);document.getElementById("training-records").innerHTML='<div class="empty-state">Unable to initialize training access. Please contact an administrator.</div>';}
 }
 document.getElementById("training-create-form").addEventListener("submit",async event=>{
