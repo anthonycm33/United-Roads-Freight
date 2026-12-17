@@ -2253,6 +2253,7 @@ async function loadMyTruckyStats(uid) {
 }
 
 onAuthStateChanged(auth, async (user) => {
+  if (user) { registerView.style.display="none"; loginView.classList.add("hide"); }
   if (!user) {
     document.body.classList.remove("authenticated");
     loginView.classList.remove("hide");
