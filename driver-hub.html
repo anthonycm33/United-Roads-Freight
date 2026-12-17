@@ -1176,7 +1176,7 @@ function makeTrainingCard(record, recordId, canEdit) {
       section.items.forEach((item,itemIndex)=>{
         const label=document.createElement("label"); label.textContent=item[0]+" (0–"+item[1]+")";
         const input=document.createElement("input"); input.type="number"; input.min="0"; input.max=String(item[1]); input.step="1";
-        const saved=Array.isArray(roadTest.scores?.[sectionIndex]) ? roadTest.scores[sectionIndex][itemIndex] : roadTest.scores?.[section.name]?.[itemIndex];
+        const saved=roadTest.scores?.[section.name+"_"+itemIndex] ?? roadTest.scores?.[section.name]?.[itemIndex] ?? (Array.isArray(roadTest.scores?.[sectionIndex]) ? roadTest.scores[sectionIndex][itemIndex] : undefined);
         input.value=saved==null?"":String(saved); input.required=true;
         label.appendChild(input); roadForm.appendChild(label); scoreInputs.push({input,max:item[1],sectionIndex});
       });
@@ -1214,14 +1214,14 @@ function makeTrainingCard(record, recordId, canEdit) {
       if(!daysComplete){roadMessage.textContent="The seven-day checklist must be completed first.";return;}
       if(!signature.input.value.trim()){roadMessage.textContent="Trainer signature is required.";return;}
       saveRoad.disabled=true;saveRoad.textContent="SAVING…";
-      const scores={}; sections.forEach((section,sectionIndex)=>{scores[section.name]=scoreInputs.filter(x=>x.sectionIndex===sectionIndex).map(x=>Number(x.input.value));});
+      const scores={}; scoreInputs.forEach(({input,sectionIndex},itemIndex)=>{const section=sections[sectionIndex];const withinSection=scoreInputs.slice(0,itemIndex).filter(x=>x.sectionIndex===sectionIndex).length;scores[section.name+"_"+withinSection]=Number(input.value);});
       const result=calcResult.total>=80?"PASSED":calcResult.total>=70?"RETEST REQUIRED":"FAILED";
       const payload={
         driverName:record.driverName||"",discordUsername:discordField.input.value.trim(),
         trainerName:record.trainerName||"",trainerUid:currentUser.uid,
         testDate:new Date().toISOString().slice(0,10),truckUsed:truckField.input.value.trim(),
         trailerUsed:trailerField.input.value.trim(),atsLocation:locationField.input.value.trim(),
-        route:"Las Vegas, Nevada → Kingman, Arizona",scores,subtotals:calcResult.subtotals,
+        route:"Las Vegas, Nevada → Kingman, Arizona",scores,subtotals:Object.fromEntries(sections.map((section,index)=>[section.name,calcResult.subtotals[index]])),
         total:calcResult.total,result,strengths:strengths.input.value.trim(),
         improvements:improvements.input.value.trim(),additionalTraining:additional.input.value.trim(),
         trainerDecision:decision.input.value.trim(),trainerSignature:signature.input.value.trim(),
