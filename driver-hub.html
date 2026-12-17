@@ -139,7 +139,7 @@ body.authenticated .panel{width:100%;padding:26px}
   <section id="view-convoys" class="dash-section"><div class="eyebrow">Company calendar</div><h2>Convoys & Events</h2><div class="empty-state">There are no convoy or event records connected to the Driver Hub yet.</div></section>
   <section id="view-requests" class="dash-section">
     <div class="eyebrow">Member services</div><h2>Requests</h2>
-    <p class="muted">Submit a Leave of Absence request for review by your department manager or HR. Please provide accurate dates and enough information for the team to review your request.</p>
+    <p class="muted">Submit a Leave of Absence request for review by HR or executive leadership. Please provide accurate dates and enough information for the team to review your request.</p>
     <div class="dash-card">
       <h3>Leave of Absence Request</h3>
       <form id="leave-request-form">
@@ -164,6 +164,12 @@ body.authenticated .panel{width:100%;padding:26px}
     <div class="dash-card">
       <h3>My Leave Requests</h3>
       <div id="my-leave-requests" class="training-records"><div class="empty-state">Your submitted requests will appear here.</div></div>
+    </div>
+    <div id="leave-review-panel" class="dash-card" style="display:none;margin-top:18px">
+      <h3>Leave Requests · HR / Executive Review</h3>
+      <p class="muted">Review submitted leave requests and approve or reject them. Your decision and notes will be recorded.</p>
+      <div id="all-leave-requests" class="training-records"><div class="empty-state">Loading leave requests…</div></div>
+      <p id="leave-review-status" class="status" role="status" aria-live="polite"></p>
     </div>
   </section>
   <section id="view-announcements" class="dash-section"><div class="eyebrow">Company news</div><h2>Announcements</h2><div class="empty-state">Company announcements will appear here when the announcements feed is connected.</div></section>
@@ -348,7 +354,7 @@ leaveForm.addEventListener("submit", async event => {
       expectedReturnDate: endDate,
       reason: document.getElementById("leave-reason").value.trim(),
       additionalInformation: document.getElementById("leave-notes").value.trim(),
-      status: "pending",
+      status: "Pending",
       submittedAt: serverTimestamp()
     });
     leaveForm.reset();
@@ -365,6 +371,83 @@ leaveForm.addEventListener("submit", async event => {
     leaveSubmit.textContent = "SUBMIT LEAVE REQUEST";
   }
 });
+async function loadAllLeaveRequests() {
+  const panel = document.getElementById("leave-review-panel");
+  const list = document.getElementById("all-leave-requests");
+  const statusNode = document.getElementById("leave-review-status");
+  if (!panel || !list || !(trainingIsExecutive || trainingIsHR)) return;
+  panel.style.display = "block";
+  list.innerHTML = '<div class="empty-state">Loading leave requests…</div>';
+  try {
+    const snapshot = await getDocs(collection(db, "leaveRequests"));
+    const requests = snapshot.docs.map(item => ({id:item.id,data:item.data()}))
+      .sort((a,b) => (b.data.submittedAt?.seconds || 0) - (a.data.submittedAt?.seconds || 0));
+    list.replaceChildren();
+    if (!requests.length) {
+      list.innerHTML = '<div class="empty-state">There are no leave requests to review.</div>';
+      return;
+    }
+    requests.forEach(({id,data}) => {
+      const card = document.createElement("article");
+      card.className = "training-record";
+      const heading = document.createElement("h3");
+      heading.textContent = data.memberName || data.email || "URF Member";
+      const details = document.createElement("p");
+      details.textContent = "Type: " + (data.leaveType || "Not specified") + " · Leave: " + (data.startDate || "Not specified") + " · Expected return: " + (data.expectedReturnDate || "Not specified");
+      const department = document.createElement("p");
+      department.textContent = "Department: " + (data.department || "Not recorded") + " · Driver ID: " + (data.driverId || "Not recorded");
+      const reason = document.createElement("p");
+      reason.textContent = "Reason: " + (data.reason || "Not provided");
+      const extra = document.createElement("p");
+      extra.textContent = "Additional information: " + (data.additionalInformation || "None");
+      const state = document.createElement("p");
+      state.textContent = "Status: " + (data.status || "Pending") + (data.reviewNotes ? " · Review notes: " + data.reviewNotes : "");
+      card.append(heading,details,department,reason,extra,state);
+      if ((data.status || "Pending").toLowerCase() === "pending") {
+        const actions = document.createElement("div");
+        actions.style.display = "grid";
+        actions.style.gridTemplateColumns = "repeat(2,minmax(0,1fr))";
+        actions.style.gap = "10px";
+        const approve = document.createElement("button");
+        approve.type = "button";
+        approve.textContent = "APPROVE";
+        const reject = document.createElement("button");
+        reject.type = "button";
+        reject.className = "secondary";
+        reject.textContent = "REJECT";
+        const decide = async decision => {
+          const notes = window.prompt("Optional review notes for this " + decision.toLowerCase() + " decision:", "");
+          if (notes === null) return;
+          approve.disabled = true;
+          reject.disabled = true;
+          statusNode.textContent = "Saving decision…";
+          try {
+            await updateDoc(doc(db,"leaveRequests",id),{
+              status:decision,reviewedAt:serverTimestamp(),reviewedBy:currentUser.uid,reviewNotes:notes.trim()
+            });
+            statusNode.textContent = "Leave request " + decision.toLowerCase() + ".";
+            await loadAllLeaveRequests();
+            await loadMyLeaveRequests();
+          } catch(error) {
+            console.error("Leave request review error:",error);
+            statusNode.textContent = error.code === "permission-denied" ? "Firebase denied this review. Confirm your account has HR or executive access." : "Unable to save the decision. Please try again.";
+            approve.disabled = false;
+            reject.disabled = false;
+          }
+        };
+        approve.addEventListener("click",()=>decide("Approved"));
+        reject.addEventListener("click",()=>decide("Rejected"));
+        actions.append(approve,reject);
+        card.appendChild(actions);
+      }
+      list.appendChild(card);
+    });
+  } catch(error) {
+    console.error("Unable to load all leave requests:",error);
+    list.innerHTML = '<div class="empty-state">Unable to load requests. HR / executive Firestore read permissions are required.</div>';
+  }
+}
+
 async function loadMyLeaveRequests() {
   const list = document.getElementById("my-leave-requests");
   const user = auth.currentUser;
@@ -830,6 +913,7 @@ async function setupTraining(user) {
       drivers.forEach(d=>{const data=d.data();const option=document.createElement("option");option.value=data.authUid||"";option.textContent=(data.name||data.displayName||"Unnamed Driver")+" · "+(data.authUid||d.id);option.dataset.name=data.name||data.displayName||"Driver";if(option.value)select.appendChild(option);});
     }
     await loadTraining();
+    if(trainingIsExecutive||trainingIsHR) await loadAllLeaveRequests();
   } catch(error){console.error("Training setup error:",error);document.getElementById("training-records").innerHTML='<div class="empty-state">Unable to initialize training access. Please contact an administrator.</div>';}
 }
 document.getElementById("training-create-form").addEventListener("submit",async event=>{
