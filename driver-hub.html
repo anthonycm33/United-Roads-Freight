@@ -876,6 +876,119 @@ function makeTrainingCard(record, recordId, canEdit) {
     });
     card.appendChild(form);
   }
+
+  // Official URF Las Vegas to Kingman road test. Trainers complete this after all seven training days.
+  const roadTest = record.roadTest || {};
+  const roadTestWrap = document.createElement("section");
+  roadTestWrap.className = "training-edit-form";
+  const roadTitle = document.createElement("h3");
+  roadTitle.textContent = "Official Driver Road Test Evaluation";
+  roadTestWrap.appendChild(roadTitle);
+  const routeInfo = document.createElement("p");
+  routeInfo.className = "muted";
+  routeInfo.textContent = "ATS road test route: Las Vegas, Nevada → Kingman, Arizona · Passing score: 80/100";
+  roadTestWrap.appendChild(routeInfo);
+  const roadResult = document.createElement("p");
+  roadResult.textContent = roadTest.submittedAt ? "Latest result: " + (roadTest.result || "Pending") + " · Score: " + (roadTest.total ?? "—") + "/100" : "No road test submitted yet.";
+  roadTestWrap.appendChild(roadResult);
+  if (canEdit) {
+    const roadForm = document.createElement("form");
+    const infoGrid = document.createElement("div"); infoGrid.className = "profile-grid";
+    const makeRoadField = (labelText, type, value, maxLength) => {
+      const label = document.createElement("label"); label.textContent = labelText;
+      const input = document.createElement(type === "textarea" ? "textarea" : "input");
+      if (type !== "textarea") input.type = type;
+      if (type === "textarea") input.rows = 3;
+      if (maxLength) input.maxLength = maxLength;
+      input.value = value || "";
+      label.appendChild(input); return {label,input};
+    };
+    const discordField=makeRoadField("Discord username","text",roadTest.discordUsername,100);
+    const truckField=makeRoadField("Truck used","text",roadTest.truckUsed,120);
+    const trailerField=makeRoadField("Trailer used","text",roadTest.trailerUsed,120);
+    const locationField=makeRoadField("ATS test location","text",roadTest.atsLocation || "Las Vegas, Nevada → Kingman, Arizona",160);
+    [discordField,truckField,trailerField,locationField].forEach(x=>infoGrid.appendChild(x.label));
+    roadForm.appendChild(infoGrid);
+    const sections = [
+      {name:"Pre-Trip Inspection",max:10,items:[["Checks truck condition",3],["Checks trailer connection",3],["Checks lights and equipment",2],["Demonstrates readiness",2]]},
+      {name:"City Driving",max:15,items:[["Maintains proper speed",5],["Follows traffic signals",5],["Maintains lane discipline",5]]},
+      {name:"Highway Driving",max:25,items:[["Safe highway merging",5],["Proper lane changes",5],["Maintains safe following distance",5],["Controls truck at highway speeds",5],["Uses mirrors appropriately",5]]},
+      {name:"Vehicle Control",max:20,items:[["Smooth acceleration",5],["Proper braking",5],["Safe turning",5],["Maintains trailer control",5]]},
+      {name:"Parking and Maneuvering",max:20,items:[["Straight backing",5],["Parking accuracy",5],["Trailer positioning",5],["Safe maneuvering",5]]},
+      {name:"Professionalism",max:10,items:[["Follows trainer instructions",3],["Communicates appropriately",3],["Demonstrates professionalism",2],["Shows confidence and awareness",2]]}
+    ];
+    const scoreInputs = [];
+    sections.forEach((section, sectionIndex) => {
+      const heading=document.createElement("h4"); heading.textContent=section.name+" — "+section.max+" points"; roadForm.appendChild(heading);
+      section.items.forEach((item,itemIndex)=>{
+        const label=document.createElement("label"); label.textContent=item[0]+" (0–"+item[1]+")";
+        const input=document.createElement("input"); input.type="number"; input.min="0"; input.max=String(item[1]); input.step="1";
+        const saved=roadTest.scores?.[sectionIndex]?.[itemIndex];
+        input.value=saved==null?"":String(saved); input.required=true;
+        label.appendChild(input); roadForm.appendChild(label); scoreInputs.push({input,max:item[1],sectionIndex});
+      });
+    });
+    const totals=document.createElement("p"); totals.className="muted"; roadForm.appendChild(totals);
+    const resultPreview=document.createElement("p"); roadForm.appendChild(resultPreview);
+    const calc=()=>{
+      let total=0,complete=true;
+      const subtotals=sections.map(()=>0);
+      scoreInputs.forEach(({input,max,sectionIndex})=>{
+        const value=input.value===""?NaN:Number(input.value);
+        if(!Number.isInteger(value)||value<0||value>max) complete=false;
+        else {total+=value;subtotals[sectionIndex]+=value;}
+      });
+      totals.textContent="Section totals: "+sections.map((x,i)=>x.name+" "+subtotals[i]+"/"+x.max).join(" · ")+" | Final: "+total+"/100";
+      resultPreview.textContent=complete?"Result: "+(total>=80?"PASSED":total>=70?"RETEST REQUIRED":"FAILED"):"Enter a valid score for every assessment item.";
+      return {complete,total,subtotals};
+    };
+    scoreInputs.forEach(x=>x.input.addEventListener("input",calc)); calc();
+    const strengths=makeRoadField("Strengths","textarea",roadTest.strengths,1500);
+    const improvements=makeRoadField("Areas needing improvement","textarea",roadTest.improvements,1500);
+    const additional=makeRoadField("Additional training required","textarea",roadTest.additionalTraining,1500);
+    const decision=makeRoadField("Trainer decision","text",roadTest.trainerDecision,120);
+    const signature=makeRoadField("Trainer signature (type full name)","text",roadTest.trainerSignature,120);
+    const supervisor=makeRoadField("Training Supervisor approval (name / pending)","text",roadTest.supervisorApproval,120);
+    [strengths,improvements,additional,decision,signature,supervisor].forEach(x=>roadForm.appendChild(x.label));
+    const saveRoad=document.createElement("button");saveRoad.type="submit";saveRoad.textContent="SAVE ROAD TEST EVALUATION";roadForm.appendChild(saveRoad);
+    const roadMessage=document.createElement("p");roadMessage.className="status";roadForm.appendChild(roadMessage);
+    const dayChecksForRoad=Array.isArray(record.dayChecks)?record.dayChecks:[];
+    const daysComplete=dayChecksForRoad.length>=7&&dayChecksForRoad.slice(0,7).every(Boolean);
+    if(!daysComplete){const notice=document.createElement("p");notice.className="muted";notice.textContent="Complete all seven training days before submitting the final road test.";roadForm.appendChild(notice);saveRoad.disabled=true;}
+    roadForm.addEventListener("submit",async event=>{
+      event.preventDefault(); const calcResult=calc();
+      if(!calcResult.complete){roadMessage.textContent="Please enter valid points for every item.";return;}
+      if(!daysComplete){roadMessage.textContent="The seven-day checklist must be completed first.";return;}
+      if(!signature.input.value.trim()){roadMessage.textContent="Trainer signature is required.";return;}
+      saveRoad.disabled=true;saveRoad.textContent="SAVING…";
+      const scores=sections.map((section,sectionIndex)=>scoreInputs.filter(x=>x.sectionIndex===sectionIndex).map(x=>Number(x.input.value)));
+      const result=calcResult.total>=80?"PASSED":calcResult.total>=70?"RETEST REQUIRED":"FAILED";
+      const payload={
+        driverName:record.driverName||"",discordUsername:discordField.input.value.trim(),
+        trainerName:record.trainerName||"",trainerUid:currentUser.uid,
+        testDate:new Date().toISOString().slice(0,10),truckUsed:truckField.input.value.trim(),
+        trailerUsed:trailerField.input.value.trim(),atsLocation:locationField.input.value.trim(),
+        route:"Las Vegas, Nevada → Kingman, Arizona",scores,subtotals:calcResult.subtotals,
+        total:calcResult.total,result,strengths:strengths.input.value.trim(),
+        improvements:improvements.input.value.trim(),additionalTraining:additional.input.value.trim(),
+        trainerDecision:decision.input.value.trim(),trainerSignature:signature.input.value.trim(),
+        supervisorApproval:supervisor.input.value.trim(),submittedAt:new Date().toISOString()
+      };
+      try{
+        await updateDoc(doc(db,"trainingRecords",recordId),{roadTest:payload,lastUpdated:new Date().toISOString()});
+        roadMessage.textContent="Road test saved to the driver's training record.";
+        await loadTraining();
+      }catch(error){console.error("Road test save error:",error);roadMessage.textContent="Could not save road test. Firestore rules may need to allow the roadTest field for the assigned trainer.";}
+      finally{saveRoad.disabled=false;saveRoad.textContent="SAVE ROAD TEST EVALUATION";}
+    });
+    roadTestWrap.appendChild(roadForm);
+  } else if (roadTest.submittedAt) {
+    const detail=document.createElement("p");
+    detail.textContent="Trainer: "+safeText(roadTest.trainerName||record.trainerName)+" · Date: "+safeText(roadTest.testDate)+" · Supervisor approval: "+safeText(roadTest.supervisorApproval);
+    roadTestWrap.appendChild(detail);
+  }
+  card.appendChild(roadTestWrap);
+
   return card;
 }
 async function loadDriverManagement() {
