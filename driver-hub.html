@@ -175,6 +175,16 @@ body.authenticated .panel{width:100%;padding:26px}
       <div class="profile-field"><small>Assigned truck · HR managed</small><strong id="profile-truck">Not recorded</strong></div>
       <div class="profile-field"><small>Account email</small><strong id="profile-email">—</strong></div>
     </div>
+    <article class="training-record" id="trucky-link-card" style="margin-top:16px">
+      <h3>Connect Your Trucky Account</h3>
+      <p>Enter your 17-digit SteamID64 used by the Trucky account that has joined United Roads Freight. This saves your ID to your own driver record for matching with Trucky member data.</p>
+      <label for="trucky-steam-id">SteamID64</label>
+      <input id="trucky-steam-id" type="text" inputmode="numeric" maxlength="17" placeholder="Example: 7656119XXXXXXXXXX" autocomplete="off" style="width:100%;box-sizing:border-box;padding:12px;border-radius:7px;border:1px solid #435873;background:#081321;color:#fff;font:inherit;margin-top:6px">
+      <p id="trucky-link-status" class="muted" role="status" aria-live="polite">Not linked yet.</p>
+      <button type="button" id="trucky-link-submit">SAVE STEAM ID</button>
+      <p class="muted">Your ID is saved privately to your URF driver record. Linking status will update after the company Trucky member match is verified.</p>
+    </article>
+
     <h3>Edit My Personal Details</h3>
     <form id="member-profile-form" class="profile-grid">
       <label class="profile-field">Display name<input id="edit-name" type="text" maxlength="80" autocomplete="name" required></label>
@@ -581,6 +591,8 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const functions = getFunctions(app, "us-central1");
 const manageLeadership = httpsCallable(functions, "manageLeadership");
+const linkTruckySteamId = httpsCallable(functions, "linkTruckySteamId");
+
 const form = document.getElementById('login-form');
 const email = document.getElementById('email');
 const password = document.getElementById('password');
@@ -1901,6 +1913,33 @@ document.getElementById("event-form").addEventListener("submit",async event=>{
   finally{button.disabled=false;}
 });
 document.getElementById("event-cancel-edit").addEventListener("click",resetEventForm);
+
+
+const truckySteamInput = document.getElementById("trucky-steam-id");
+const truckyLinkStatus = document.getElementById("trucky-link-status");
+const truckyLinkButton = document.getElementById("trucky-link-submit");
+if (truckyLinkButton) {
+  truckyLinkButton.addEventListener("click", async () => {
+    const steamId = (truckySteamInput?.value || "").trim();
+    if (!/^\\d{17}$/.test(steamId)) {
+      truckyLinkStatus.textContent = "Please enter a valid 17-digit SteamID64.";
+      return;
+    }
+    truckyLinkButton.disabled = true;
+    truckyLinkButton.textContent = "SAVING…";
+    truckyLinkStatus.textContent = "";
+    try {
+      const result = await linkTruckySteamId({ steamId });
+      truckyLinkStatus.textContent = result.data.message || "Steam ID saved. Awaiting Trucky member verification.";
+      truckyLinkButton.textContent = "STEAM ID SAVED";
+    } catch (error) {
+      console.error("Trucky account link error:", error);
+      truckyLinkStatus.textContent = error.message || "Unable to save your Steam ID. Please try again.";
+      truckyLinkButton.disabled = false;
+      truckyLinkButton.textContent = "SAVE STEAM ID";
+    }
+  });
+}
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
