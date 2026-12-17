@@ -133,8 +133,10 @@ body.authenticated .panel{width:100%;padding:26px}
     <div class="eyebrow">Member overview</div><h2>Welcome to your Driver Hub</h2>
     <div class="dash-grid">
       <article class="dash-card"><h3>🚛 Driver Profile</h3><p id="overview-rank">Rank: Awaiting profile</p><p id="overview-status">Status: Awaiting profile</p><p id="overview-department">Department: Not assigned</p><p id="overview-truck">Assigned truck: Not recorded</p><p id="overview-driver-id">Driver ID: Not assigned</p></article>
-      <article class="dash-card"><h3>🎓 Training</h3><p>Mandatory driver training</p><p id="overview-training">Training details will appear when assigned.</p></article>
-      <article class="dash-card"><h3>📅 Convoys & Events</h3><p>Company events and convoy information.</p><p>Event listings are not connected yet.</p></article>
+      <article class="dash-card"><h3>🎓 Training Progress</h3><p id="overview-training">Checking your training record…</p><div class="progress-track" aria-label="Training progress"><div class="progress-fill" id="overview-training-bar" style="width:0%"></div></div><p id="overview-training-progress" class="muted">Progress: —</p></article>
+      <article class="dash-card"><h3>📅 Next Company Event</h3><p id="overview-next-event">Loading upcoming events…</p><p id="overview-next-event-meta" class="muted"></p><button type="button" class="secondary" id="overview-events-link">VIEW EVENTS</button></article>
+      <article class="dash-card"><h3>🏅 Membership</h3><p id="overview-member-since">Member since: Not available</p><p id="overview-member-tenure" class="muted">Welcome to United Roads Freight.</p><button type="button" class="secondary" id="overview-profile-link">VIEW MY PROFILE</button></article>
+      <article class="dash-card"><h3>⚡ Quick Actions</h3><p>Submit a request or check your company information.</p><button type="button" class="secondary" id="overview-leave-link">REQUEST TIME OFF</button><button type="button" class="secondary" id="overview-promotion-link">REQUEST A PROMOTION</button></article>
     </div>
     <div class="dash-card" id="overview-latest-announcement"><h3>📢 Latest Company Announcement</h3><div id="overview-announcement-content"><p class="muted">Loading the latest company announcement…</p></div><button type="button" class="secondary" id="overview-announcements-link">VIEW ALL ANNOUNCEMENTS</button></div>
   </section>
@@ -1406,11 +1408,15 @@ async function loadTraining() {
     else if(trainingIsTrainer) snap=await getDocs(query(collection(db,"trainingRecords"),where("trainerUid","==",currentUser.uid)));
     else snap=await getDocs(query(collection(db,"trainingRecords"),where("driverUid","==",currentUser.uid)));
     const records=snap.docs.map(d=>({id:d.id,data:d.data()}));
-    if(!records.length){list.innerHTML='<div class="empty-state">No training records have been assigned yet. Contact HR if you believe this is an error.</div>';summaryStatus.textContent="Not Assigned";summaryProgress.textContent="0%";summaryTrainer.textContent="Not assigned";return;}
+    if(!records.length){list.innerHTML='<div class="empty-state">No training records have been assigned yet. Contact HR if you believe this is an error.</div>';summaryStatus.textContent="Not Assigned";summaryProgress.textContent="0%";summaryTrainer.textContent="Not assigned";showValue("overview-training","Training not yet assigned","Training not yet assigned");showValue("overview-training-progress","Progress: 0%","Progress: 0%");const bar=document.getElementById("overview-training-bar");if(bar)bar.style.width="0%";return;}
     const own=records.find(x=>x.data.driverUid===currentUser.uid)?.data||records[0].data;
     summaryStatus.textContent=trainingStatusText(own.status);
-    summaryProgress.textContent=(Number(own.progress)||0)+"%";
+    const progress=Math.max(0,Math.min(100,Number(own.progress)||0));
+    summaryProgress.textContent=progress+"%";
     summaryTrainer.textContent=safeText(own.trainerName);
+    showValue("overview-training",trainingStatusText(own.status),"Training status unavailable");
+    showValue("overview-training-progress","Progress: "+progress+"%","Progress: "+progress+"%");
+    const overviewBar=document.getElementById("overview-training-bar");if(overviewBar)overviewBar.style.width=progress+"%";
     records.forEach(({id,data})=>list.appendChild(makeTrainingCard(data,id,trainingIsExecutive||trainingIsHR||(trainingIsTrainer&&data.trainerUid===currentUser.uid))));
   } catch(error){console.error("Training load error:",error);list.innerHTML='<div class="empty-state">Training records could not be loaded. Check Firestore permissions and assigned trainer details.</div>';summaryStatus.textContent="Unavailable";}
 }
@@ -1683,6 +1689,10 @@ async function loadCompanyAnnouncements(){
  }
 }
 document.getElementById("overview-announcements-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="announcements"]')?.click());
+document.getElementById("overview-events-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="convoys"]')?.click());
+document.getElementById("overview-profile-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="profile"]')?.click());
+document.getElementById("overview-leave-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="requests"]')?.click());
+document.getElementById("overview-promotion-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="requests"]')?.click());
 document.getElementById("announcement-form").addEventListener("submit",async event=>{
  event.preventDefault();if(!canManageCompanyEvents)return;const status=document.getElementById("announcement-form-status"),button=document.getElementById("announcement-save");
  const value=id=>document.getElementById("announcement-"+id).value.trim();const data={title:value("title"),category:value("category"),body:value("body"),status:value("status"),updatedAt:serverTimestamp(),updatedBy:currentUser.uid};
@@ -1739,9 +1749,12 @@ async function loadCompanyEvents(){
     const previous=records.filter(x=>(x.data.date||"")<today);
     if(!future.length)upcoming.innerHTML='<div class="empty-state">No upcoming events are scheduled. Check back soon.</div>';
     if(!previous.length)past.innerHTML='<div class="empty-state">No past events yet.</div>';
+    const nextEvent=future.find(x=>x.data.status!=="Cancelled");
+    showValue("overview-next-event",nextEvent?.data?.title||"No upcoming event scheduled","No upcoming event scheduled");
+    showValue("overview-next-event-meta",nextEvent?[((nextEvent.data.date||"Date to be announced")+" · "+(nextEvent.data.time||"Time to be announced")+" · "+(nextEvent.data.game||"Company event"))]:"Check the events page for new announcements","");
     future.forEach(x=>upcoming.appendChild(eventCard(x.id,x.data,canManageCompanyEvents)));
     previous.reverse().forEach(x=>past.appendChild(eventCard(x.id,x.data,canManageCompanyEvents)));
-  }catch(error){console.error("Event load error:",error);upcoming.innerHTML='<div class="empty-state">Events could not be loaded. Firestore permissions need to be configured for companyEvents.</div>';}
+  }catch(error){console.error("Event load error:",error);upcoming.innerHTML='<div class="empty-state">Events could not be loaded. Firestore permissions need to be configured for companyEvents.</div>';showValue("overview-next-event","Events are currently unavailable","Events are currently unavailable");showValue("overview-next-event-meta","","");}
 }
 document.getElementById("event-form").addEventListener("submit",async event=>{
   event.preventDefault();const status=document.getElementById("event-form-status"),button=document.getElementById("event-save");
@@ -1817,6 +1830,13 @@ onAuthStateChanged(auth, async (user) => {
     showValue("overview-driver-id", "Driver ID: " + (driverId || "Not assigned"), "");
     if (driver.trainingStatus || driver.trainingProgress) {
       showValue("overview-training", driver.trainingStatus || driver.trainingProgress, "Not assigned");
+    }
+    const joined=driver.createdAt?.toDate?.() || (driver.createdAt?.seconds?new Date(driver.createdAt.seconds*1000):(typeof driver.createdAt==="string"?new Date(driver.createdAt):null));
+    if(joined && !Number.isNaN(joined.getTime())){
+      showValue("overview-member-since","Member since: "+joined.toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"}),"Member since: Not available");
+      const months=Math.max(0,Math.floor((Date.now()-joined.getTime())/(1000*60*60*24*30.4375)));
+      const tenure=months<1?"New member":months<12?months+" month"+(months===1?"":"s")+" with URF":Math.floor(months/12)+" year"+(Math.floor(months/12)===1?"":"s")+" with URF";
+      showValue("overview-member-tenure",tenure,"Welcome to United Roads Freight.");
     }
     signedStatus.textContent = "";
   } catch (error) {
