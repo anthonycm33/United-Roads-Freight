@@ -1728,11 +1728,11 @@ async function loadApplications() {
       const data=applicationDoc.data();
       const applicationStatus=String(data.status||"pending").toLowerCase();
       const historical=applicationStatus!=="pending";
+      const card=document.createElement("article");card.className="training-record";
+      const title=document.createElement("h3");title.textContent=data.name||"Unnamed applicant";card.appendChild(title);
       const statusLine=document.createElement("p");statusLine.className="muted";
       statusLine.textContent="Status: "+applicationStatus.charAt(0).toUpperCase()+applicationStatus.slice(1);
       card.appendChild(statusLine);
-      const card=document.createElement("article");card.className="training-record";
-      const title=document.createElement("h3");title.textContent=data.name||"Unnamed applicant";card.appendChild(title);
       const details=document.createElement("div");details.className="profile-grid";
       const fields=[["Email",data.email],["Discord",data.discord],["Age",data.age],["ATS experience",data.atsExperience],["ETS2 experience",data.etsExperience],["Preferred game",data.game],["Previous VTC",data.previousVtc],["Previous VTC names",data.previousVtcNames],["Driving experience",data.drivingExperience],["Driving platform",data.drivingPlatform],["Scheduled convoys",data.scheduledConvoys],["Convoy instructions",data.convoyRules],["Single-player interest",data.singlePlayerInterest],["Realistic driving",data.realisticDriving],["Available days",data.availableDays],["Available times",data.availableTimes],["Company events",data.companyEvents],["Mileage policy",data.mileagePolicy],["Reason for joining",data.reasonForJoining],["Professionalism",data.professionalism],["Handling disagreements",data.conflictHandling],["Driver Handbook agreement",data.handbookAgreement],["Respectful conduct",data.respectAgreement],["Heard about URF",data.heardAboutUs],["Additional information",data.additionalInfo]];
       fields.forEach(([label,value])=>{const item=document.createElement("div");item.className="profile-field";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=safeText(value);item.append(small,strong);details.appendChild(item);});
