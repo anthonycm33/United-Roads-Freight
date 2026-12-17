@@ -1705,14 +1705,24 @@ async function loadApplications() {
   try {
     const statusFilter=document.getElementById("application-status-filter");
     const selectedStatus=statusFilter?.value||"pending";
-    const snap=await getDocs(collection(db,"applications"));
-    const applicationDocs=snap.docs
-      .filter(applicationDoc=>selectedStatus==="all"||String(applicationDoc.data().status||"pending")===selectedStatus)
-      .sort((a,b)=>{
-        const aDate=a.data().submittedAt?.toMillis?.()||0;
-        const bDate=b.data().submittedAt?.toMillis?.()||0;
-        return bDate-aDate;
-      });
+    // Keep each Firestore read constrained by status so security rules can
+    // authorize the query without requiring unrestricted collection access.
+    let applicationDocs=[];
+    if(selectedStatus==="all"){
+      const statuses=["pending","approved","rejected"];
+      const snapshots=await Promise.all(statuses.map(status=>
+        getDocs(query(collection(db,"applications"),where("status","==",status)))
+      ));
+      applicationDocs=snapshots.flatMap(result=>result.docs);
+    }else{
+      const result=await getDocs(query(collection(db,"applications"),where("status","==",selectedStatus)));
+      applicationDocs=result.docs;
+    }
+    applicationDocs.sort((a,b)=>{
+      const aDate=a.data().submittedAt?.toMillis?.()||0;
+      const bDate=b.data().submittedAt?.toMillis?.()||0;
+      return bDate-aDate;
+    });
     if(!applicationDocs.length){list.innerHTML='<div class="empty-state">There are no applications in this category.</div>';return;}
     applicationDocs.forEach(applicationDoc=>{
       const data=applicationDoc.data();
