@@ -323,16 +323,17 @@ if (!configured) {
     // Public homepage: show only published company announcements.
     const publicAnnouncements = document.getElementById("public-announcements");
     onSnapshot(
-      query(collection(db, "companyAnnouncements"), where("status", "==", "Published"), orderBy("createdAt", "desc")),
+      collection(db, "companyAnnouncements"),
       snapshot => {
         publicAnnouncements.replaceChildren();
-        if (snapshot.empty) {
+        const publishedDocs = snapshot.docs.filter(item => item.data().status === "Published").sort((a, b) => (b.data().createdAt?.toMillis?.() || 0) - (a.data().createdAt?.toMillis?.() || 0));
+        if (!publishedDocs.length) {
           const card = document.createElement("article"); card.className = "news";
           const heading = document.createElement("h3"); heading.textContent = "No announcements right now";
           const body = document.createElement("p"); body.textContent = "Please check back soon for company news and updates.";
           card.append(heading, body); publicAnnouncements.appendChild(card); return;
         }
-        snapshot.docs.slice(0, 4).forEach(item => {
+        publishedDocs.slice(0, 4).forEach(item => {
           const data = item.data();
           const card = document.createElement("article"); card.className = "news";
           const category = document.createElement("time"); category.textContent = data.category || "Company update";
