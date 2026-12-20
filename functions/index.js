@@ -1,6 +1,7 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { getAuth } = require("firebase-admin/auth");
 const logger = require("firebase-functions/logger");
 
 initializeApp();
@@ -300,3 +301,107 @@ exports.linkTruckySteamId = onCall({
   });
   return { success: true, message: "SteamID64 saved. Your Trucky membership is awaiting verification." };
 });
+ 
+// Permanently removes a driver's URF account and associated operational records.
+// Authorization is checked server-side; the browser cannot choose collections to delete.
+exports.deleteDriverAccount = onCall({
+  region: "us-central1",
+  invoker: "public",
+  serviceAccount: "urf-leadership-runtime@united-roads-freight.iam.gserviceaccount.com"
+}, async (request) => {
+  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to continue.");
+  const actorSnap = await db.collection("leadership").doc(request.auth.uid).get();
+  const actorRole = actorSnap.exists ? actorSnap.get("role") : "";
+  const allowed = ["admin", "coo", "chro", "hr", "director_operations", "operations_manager"];
+  if (!allowed.includes(actorRole)) {
+    throw new HttpsError("permission-denied", "You are not authorized to permanently delete driver accounts.");
+  }
+
+  const uid = cleanString(request.data?.uid, "Driver account UID", 128);
+  if (uid === request.auth.uid) {
+    throw new HttpsError("failed-precondition", "You cannot delete your own account.");
+  }
+
+  const driversSnap = await db.collection("drivers").get();
+  const driverDocs = driversSnap.docs.filter(doc => {
+    const data = doc.data();
+    return doc.id === uid || data.authUid === uid;
+  });
+  if (!driverDocs.length) {
+    throw new HttpsError("not-found", "No driver record is linked to that account.");
+  }
+  const targetDriverIds = new Set(driverDocs.map(doc => doc.id));
+  const targetEmail = driverDocs.map(doc => String(doc.get("email") || "").toLowerCase()).find(Boolean) || "";
+  const targetLeadership = await db.collection("leadership").doc(uid).get();
+  const targetRole = targetLeadership.exists ? targetLeadership.get("role") : "";
+  if (["admin", "coo"].includes(targetRole)) {
+    throw new HttpsError("failed-precondition", "CEO and COO accounts cannot be deleted through Driver Management.");
+  }
+
+  // Revoke sign-in first. If later cleanup is interrupted, an authorized manager can retry.
+  try {
+    await getAuth().deleteUser(uid);
+  } catch (error) {
+    if (error.code !== "auth/user-not-found") {
+      logger.error("Driver Auth deletion failed", { code: error.code || "unknown" });
+      throw new HttpsError("internal", "Firebase could not disable the driver's login. No Firestore records were deleted.");
+    }
+  }
+
+  const cleanup = [
+    { name: "drivers", fields: ["authUid"], matchDocId: true },
+    { name: "applications", fields: ["uid", "authUid", "applicantUid"], matchEmail: true },
+    { name: "leaveRequests", fields: ["uid", "authUid"] },
+    { name: "promotionRequests", fields: ["uid", "authUid"] },
+    { name: "trainingRecords", fields: ["driverUid", "trainerUid", "uid", "authUid"] },
+    { name: "incidentReports", fields: ["driverUid", "reporterUid", "uid", "authUid"], matchDriverDocId: true },
+    { name: "disciplinaryRecords", fields: ["driverUid", "uid", "authUid"], matchDriverDocId: true },
+    { name: "leadership", fields: [], matchDocId: true },
+    { name: "leadershipAudit", fields: ["actorUid", "targetUid"] }
+  ];
+
+  const refsToDelete = new Map();
+  const deletedCounts = {};
+  for (const spec of cleanup) {
+    const snap = await db.collection(spec.name).get();
+    for (const doc of snap.docs) {
+      const data = doc.data();
+      const matchesField = spec.fields.some(field => data[field] === uid);
+      const matchesDocId = !!spec.matchDocId && doc.id === uid;
+      const matchesDriverDocId = !!spec.matchDriverDocId && targetDriverIds.has(data.driverDocId);
+      const matchesEmail = !!spec.matchEmail && !!targetEmail && String(data.email || "").toLowerCase() === targetEmail;
+      if (matchesField || matchesDocId || matchesDriverDocId || matchesEmail) {
+        refsToDelete.set(spec.name + "/" + doc.id, { ref: doc.ref, collection: spec.name });
+      }
+    }
+  }
+
+  const refs = [...refsToDelete.values()];
+  for (let offset = 0; offset < refs.length; offset += 450) {
+    const batch = db.batch();
+    refs.slice(offset, offset + 450).forEach(item => {
+      batch.delete(item.ref);
+      deletedCounts[item.collection] = (deletedCounts[item.collection] || 0) + 1;
+    });
+    await batch.commit();
+  }
+
+  // Anonymous audit: no target UID, name, email, driver ID, or actor UID is retained.
+  await db.collection("accountDeletionAudit").add({
+    action: "driver_account_permanently_deleted",
+    performedByRole: actorRole,
+    deletedRecordCounts: deletedCounts,
+    createdAt: FieldValue.serverTimestamp()
+  });
+
+  logger.info("URF driver account permanently deleted", {
+    performedByRole: actorRole,
+    deletedRecordCounts: deletedCounts
+  });
+  return {
+    success: true,
+    message: "The driver's Firebase login and associated URF records were permanently deleted.",
+    deletedRecordCounts: deletedCounts
+  };
+});
+
