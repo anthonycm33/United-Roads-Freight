@@ -1,0 +1,196 @@
+/* URF visual refresh — shared styles, no application or permission changes. */
+:root {
+  --navy:#0a111c; --panel:#131e2c; --blue:#226bce; --bright:#75b6ff;
+  --white:#f2f6fc; --muted:#a5b4c8; --line:#29384a;
+  --surface:#101a28; --canvas:#0a111c; --accent:#83bcff;
+}
+body.urf-home,body.urf-recruitment,body.urf-hub {
+  font-family:Inter,"Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+  background:var(--canvas); color:var(--white); line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+}
+.urf-home .wrap,.urf-recruitment .wrap {width:min(1180px,calc(100% - 64px));}
+.urf-home header,.urf-recruitment header,.urf-hub header {
+  background:#0d1623; border-bottom:1px solid var(--line);
+}
+.urf-home .nav,.urf-recruitment .nav {height:76px;gap:24px;}
+.urf-home .brand-logo,.urf-recruitment .recruitment-brand-logo,.urf-hub .logo {
+  width:145px;height:54px;padding:4px;border-radius:6px;margin:0;object-fit:contain;
+}
+.urf-home .links,.urf-recruitment .navlinks {gap:23px;font-size:14px;font-weight:600;align-items:center;}
+.urf-home .links a,.urf-recruitment .navlinks a {color:#c8d4e3;white-space:nowrap;}
+.urf-home .links a:hover,.urf-recruitment .navlinks a:hover {color:var(--accent);}
+.urf-home .btn,.urf-recruitment .btn {
+  border:1px solid #4587e3;background:var(--blue);border-radius:8px;font-size:14px;
+  font-weight:650;min-height:44px;padding:10px 19px;white-space:normal;text-align:center;
+}
+.urf-home .btn:hover,.urf-recruitment .btn:hover {background:#317de0;transform:none;}
+.urf-home .btn.outline,.urf-recruitment .btn.outline {background:transparent;border-color:#46566a;}
+.urf-home .btn.outline:hover,.urf-recruitment .btn.outline:hover {background:#1b2a3d;border-color:#83bcff;}
+.urf-home .mobile-apply {display:none;}
+.urf-home .hero .photo {background-size:cover;}
+.urf-home .eyebrow,.urf-recruitment .eyebrow,.urf-hub .eyebrow {
+  font-size:11px;letter-spacing:1.25px;font-weight:700;color:var(--accent);
+}
+.urf-home section,.urf-recruitment section {scroll-margin-top:84px;}
+.urf-home .hero {min-height:0; background:radial-gradient(ellipse at 75% 20%,#183251 0,transparent 65%),#0a111c; padding:68px 0 80px;}
+.urf-home .hero::after {display:none;}
+.urf-home .hero>.wrap {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:44px;align-items:center;}
+.urf-home .hero-content {padding:0;max-width:none;}
+.urf-home .hero h1,.urf-recruitment .hero h1 {font-size:clamp(42px,5.3vw,72px);line-height:1.02;letter-spacing:-.045em;font-weight:780;margin:18px 0;}
+.urf-home .hero h1 span,.urf-recruitment .hero h1 span {color:var(--accent);}
+.urf-home .hero p,.urf-recruitment .hero p {font-size:17px;color:#b9c7da;line-height:1.7;}
+.urf-home .hero .photo {aspect-ratio:5/4;min-height:0;border:1px solid #354c65;border-radius:16px;box-shadow:0 22px 60px #0004;background-position:center;}
+.urf-home .photo::after {display:none;}
+.urf-home .hero .actions,.urf-recruitment .hero .actions {margin-top:25px;gap:10px;}
+.urf-home section,.urf-recruitment section.content {padding:64px 0;}
+.urf-home .section-head,.urf-recruitment .section-head {max-width:760px;margin-bottom:24px;}
+.urf-home .section-head h2,.urf-recruitment .section-head h2 {font-size:clamp(28px,3.3vw,40px);line-height:1.15;letter-spacing:-.035em;font-weight:720;margin:8px 0 12px;}
+.urf-home .section-head p,.urf-recruitment .section-head p {line-height:1.75;}
+.urf-home .dark-section {background:var(--canvas);border:0;border-top:1px solid var(--line);}
+.urf-home .grid,.urf-home .roster,.urf-recruitment .grid {gap:14px;}
+.urf-home .card,.urf-home .person,.urf-home .news,.urf-recruitment .card {
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px;box-shadow:none;
+}
+.urf-home .card h3,.urf-home .person h3,.urf-home .news h3,.urf-recruitment .card h3 {font-size:18px;line-height:1.35;letter-spacing:-.025em;}
+.urf-home .card p,.urf-home .person p,.urf-home .news p,.urf-recruitment .card p {font-size:14px;line-height:1.75;}
+.urf-home .icon {display:none;}
+.urf-home .avatar {width:48px;height:48px;background:#1c3654;color:#b6d8ff;border:1px solid #345678;}
+.urf-home #company-statistics {background:#101b29;border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+.urf-home #company-statistics .stats-grid {gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+.urf-home #company-statistics .metric {min-height:116px;border:0;border-radius:0;background:#101b29;padding:20px 23px;}
+.urf-home #company-statistics .metric-label {text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;}
+.urf-home #company-statistics .metric-value {font-size:clamp(24px,3vw,35px);font-weight:700;letter-spacing:-.025em;margin-top:6px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+.urf-home #company-statistics .metric-note {margin-top:4px;line-height:1.4;}
+.urf-home #company-statistics .stats-status {margin-bottom:0;}
+.urf-home #about .split {grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:start;gap:48px;}
+.urf-home #about .checklist {margin:8px 0;padding:10px 0 10px 24px;border-left:2px solid #315b87;}
+.urf-home #support .card {max-width:none!important;}
+.urf-home #support .card+.card {margin-top:12px!important;}
+.urf-home footer,.urf-recruitment footer {background:#0d1623;border-top:1px solid var(--line);}
+.urf-home .footlinks {flex-wrap:wrap;}
+.urf-recruitment .brand span {display:none;}
+.urf-recruitment .hero {padding:76px 0 70px;background:radial-gradient(ellipse at 80% 15%,#1a3556 0,transparent 67%),var(--canvas);border-bottom:1px solid var(--line);}
+.urf-recruitment .hero p {max-width:650px;}
+.urf-recruitment section.content {background:var(--canvas)!important;}
+.urf-recruitment section.content+section.content {border-top:1px solid var(--line);}
+.urf-recruitment .number {display:block;font-size:12px;font-weight:700;letter-spacing:.5px;margin-bottom:12px;}
+.urf-recruitment .notice {background:#14263b;border-color:#345674;border-radius:12px;padding:24px;}
+
+/* Member portal */
+.urf-hub .top {width:min(1440px,calc(100% - 64px));min-height:76px;}
+.urf-hub main {width:min(1120px,calc(100% - 64px));gap:48px;margin:52px auto;}
+.urf-hub .intro h1 {font-size:clamp(36px,5vw,64px);letter-spacing:-.045em;font-weight:760;}
+.urf-hub .features {gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;}
+.urf-hub .feature {border:0;border-radius:0;background:var(--surface);padding:14px;}
+.urf-hub .panel {background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:30px;box-shadow:none;}
+.urf-hub .panel h2 {font-size:25px;line-height:1.2;letter-spacing:-.025em;}
+.urf-hub .muted {font-size:13px;line-height:1.6;}
+.urf-hub input:not([type=checkbox]):not([type=radio]),.urf-hub select,.urf-hub textarea {
+  border:1px solid #3d4d62;border-radius:8px;background:#0a1421;color:var(--white);font-size:14px;max-width:100%;
+}
+.urf-hub input[type=checkbox],.urf-hub input[type=radio] {width:auto;accent-color:#458ce5;}
+.urf-hub button {border-radius:8px;background:var(--blue);border-color:#4587e3;font-size:13px;font-weight:650;min-height:42px;padding:11px 15px;}
+.urf-hub button:hover {background:#327cdb;}
+.urf-hub button.secondary {background:transparent;border-color:#405268;}
+.urf-hub button.secondary:hover {background:#1b2b3e;border-color:#81baff;}
+.urf-hub #register-form h3 {font-size:17px;border-top:1px solid var(--line);padding-top:20px;margin:24px 0 6px;}
+.urf-hub #login-status:empty,.urf-hub #register-status:empty {min-height:0;margin:0;}
+.urf-hub.authenticated main {width:min(1440px,calc(100% - 64px));margin:28px auto 56px;}
+.urf-hub.authenticated .panel {padding:0;background:none;border:0;border-radius:0;}
+.urf-hub.authenticated .signed.show {display:grid;grid-template-columns:218px minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:30px;align-items:start;}
+.urf-hub .dashboard-head {grid-column:1/-1;grid-row:1;align-items:center;padding-bottom:17px;margin-bottom:22px;border-bottom:1px solid var(--line);}
+.urf-hub .dashboard-head h2 {font-size:27px;margin:0 0 5px;}
+.urf-hub .dashboard-head p {margin:0;}
+.urf-hub .dashboard-head #signout {min-width:96px;}
+.urf-hub .dashboard-nav {grid-column:1;grid-row:2 / span 2;display:flex;flex-direction:column;align-items:stretch;gap:3px;margin:0;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;position:sticky;top:16px;}
+.urf-hub .dashboard-nav button {width:100%;margin:0;background:transparent;border:1px solid transparent;color:#b8c6d9;min-height:43px;padding:10px 12px;text-align:left;font-size:13px;line-height:1.4;overflow-wrap:anywhere;}
+.urf-hub .dashboard-nav button:hover {background:#1c2a3c;color:white;}
+.urf-hub .dashboard-nav button.active {background:#203c61;color:#e1efff;border-color:#355e8e;box-shadow:inset 3px 0 #7ab5ff;}
+.urf-hub .application-alert {grid-column:2;grid-row:2;background:#142b46;border-radius:10px;}
+.urf-hub .dash-section {grid-column:2;grid-row:3;min-width:0;}
+.urf-hub #signed-status {grid-column:2;grid-row:4;}
+.urf-hub #signed-status:empty {min-height:0;margin:0;}
+.urf-hub .dash-section>h2 {font-size:28px;margin:5px 0 15px;}
+.urf-hub .dash-section>h3 {font-size:18px;}
+.urf-hub .overview-hero {background:none;border:0;box-shadow:none;padding:4px 0 16px;margin:0 0 6px;}
+.urf-hub .overview-hero h2 {font-size:clamp(24px,3.5vw,34px);margin:0;}
+.urf-hub .overview-hero-logo {display:none;}
+.urf-hub .overview-stats {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px;}
+.urf-hub .overview-stat,.urf-hub .dash-card,.urf-hub .training-record,.urf-hub .trucky-stats-card,.urf-hub .driver-management-dropdown {
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:none;padding:18px;
+}
+.urf-hub .driver-name-card,.urf-hub .driver-management-dropdown {padding:0;}
+.urf-hub .overview-stat-icon {display:none;}
+.urf-hub .overview-stat small,.urf-hub .trucky-stat small {font-size:12px;text-transform:none;letter-spacing:.2px;color:var(--muted);font-weight:650;}
+.urf-hub .overview-stat>strong {font-size:19px;font-weight:700;margin:7px 0;}
+.urf-hub .overview-stat button {width:auto;}
+.urf-hub .overview-lower-grid {grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;margin-bottom:16px;}
+.urf-hub .overview-card-heading h3,.urf-hub .overview-actions h3 {margin:0 0 12px;}
+.urf-hub .overview-live-label {display:none;}
+.urf-hub .trucky-reminder {background:#12243a;border:1px solid #355677;border-left:3px solid #75b6ff;box-shadow:none;margin:0 0 16px;}
+.urf-hub .trucky-stats-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+.urf-hub .trucky-stat {padding:14px;background:#111d2c;border:0;border-radius:0;}
+.urf-hub .trucky-monthly-summary {background:none;border:0;padding:0;}
+.urf-hub .profile-field {background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 4px;}
+.urf-hub .profile-field small {text-transform:none;letter-spacing:0;font-size:12px;}
+.urf-hub .empty-state {background:var(--surface);border:1px dashed #3a4a60;color:var(--muted);}
+.urf-hub .dash-card h3 {font-size:16px;margin-top:0;}
+.urf-hub .dash-section h3 {overflow-wrap:anywhere;}
+.urf-hub .foot {background:#0d1623;}
+.urf-home :focus-visible,.urf-recruitment :focus-visible,.urf-hub :focus-visible {outline:3px solid #8fc8ff;outline-offset:3px;}
+@media(max-width:1000px) {
+  .urf-home .links {gap:13px;font-size:13px;}
+  .urf-home .hero>.wrap {gap:25px;}
+  .urf-hub.authenticated .signed.show {grid-template-columns:190px minmax(0,1fr);column-gap:20px;}
+  .urf-hub .overview-lower-grid {grid-template-columns:1fr;}
+}
+@media(max-width:850px) {
+  .urf-home .wrap,.urf-recruitment .wrap,.urf-hub main,.urf-hub.authenticated main,.urf-hub .top {width:calc(100% - 36px);}
+  .urf-home .hero {padding:48px 0;}
+  .urf-home .hero>.wrap {grid-template-columns:1fr;gap:26px;}
+  .urf-home .hero .photo {aspect-ratio:16/9;}
+  .urf-home .mobile-apply {display:inline-flex;}
+  .urf-home .links {gap:4px;align-items:stretch;padding:16px 18px;}
+  .urf-home .links a {padding:10px 6px;}
+  .urf-home .links a.mobile-apply {padding:10px 19px;color:white;}
+  .urf-home #about .split {grid-template-columns:1fr;gap:14px;}
+  .urf-hub main {grid-template-columns:1fr;gap:24px;margin:28px auto;}
+  .urf-hub .intro {text-align:left;}
+  .urf-hub .intro p {margin-left:0;}
+  .urf-hub.authenticated .signed.show {display:block;}
+  .urf-hub .dashboard-nav {position:static;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:24px;}
+  .urf-hub .dashboard-nav button {text-align:center;}
+}
+@media(max-width:560px) {
+  .urf-home section,.urf-recruitment section.content {padding:42px 0;}
+  .urf-home .hero h1,.urf-recruitment .hero h1 {font-size:44px;}
+  .urf-home .hero p,.urf-recruitment .hero p {font-size:15px;}
+  .urf-home .hero .actions,.urf-recruitment .hero .actions {flex-direction:column;align-items:stretch;}
+  .urf-home #company-statistics .stats-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .urf-home #company-statistics .metric {padding:14px;min-height:108px;}
+  .urf-home #company-statistics .metric-value {font-size:24px;}
+  .urf-home #company-statistics .metric-note {font-size:11px;}
+  .urf-home #company-statistics .metric-label {font-size:12px;}
+  .urf-home .card,.urf-home .person,.urf-home .news,.urf-recruitment .card {padding:18px;}
+  .urf-recruitment .nav {height:auto;min-height:76px;align-items:center;flex-direction:row;flex-wrap:wrap;gap:10px;}
+  .urf-recruitment .navlinks {gap:9px 14px;font-size:12px;flex-wrap:wrap;}
+  .urf-recruitment .hero {padding:42px 0;}
+  .urf-hub .logo {width:125px;height:48px;}
+  .urf-hub .top>a:last-child {font-size:12px;text-align:right;}
+  .urf-hub .top {gap:10px;min-height:68px;}
+  .urf-hub .panel {padding:20px;}
+  .urf-hub .dashboard-head {display:flex;flex-wrap:nowrap;gap:8px;}
+  .urf-hub .dashboard-head h2 {font-size:23px;}
+  .urf-hub .dashboard-head #signout {min-width:0;white-space:nowrap;font-size:11px;padding:9px;}
+  .urf-hub .dashboard-nav {grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:5px;}
+  .urf-hub .dashboard-nav button {font-size:12px;padding:8px 5px;}
+  .urf-hub .overview-stat,.urf-hub .dash-card,.urf-hub .training-record,.urf-hub .trucky-stats-card {padding:14px;}
+  .urf-hub .driver-name-card {padding:0;}
+  .urf-hub .overview-stat>strong {font-size:16px;}
+  .urf-hub .overview-stats {gap:8px;}
+  .urf-hub .trucky-stats-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .urf-hub .application-alert-actions {width:100%;}
+  .urf-hub .application-alert-actions button {flex:1;}
+}
+@media(prefers-reduced-motion:reduce) {html{scroll-behavior:auto}.urf-home .btn,.urf-recruitment .btn {transition:none;}}
