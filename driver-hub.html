@@ -1979,7 +1979,50 @@ async function loadDriverManagement() {
         const actions = document.createElement("div"); actions.style.gridColumn = "1/-1";
         const save = document.createElement("button"); save.type = "submit"; save.textContent = "SAVE DRIVER RECORD";
         const message = document.createElement("p"); message.className = "status"; message.setAttribute("role", "status");
-        actions.append(save, message); edit.appendChild(actions);
+        actions.append(save);
+        const deleteRoles = ["admin", "coo", "chro", "hr", "director_operations", "operations_manager"];
+        if (deleteRoles.includes(currentLeadership?.role || "")) {
+          const deleteButton = document.createElement("button");
+          deleteButton.type = "button";
+          deleteButton.className = "secondary";
+          deleteButton.textContent = "PERMANENTLY DELETE DRIVER ACCOUNT";
+          deleteButton.style.marginTop = "10px";
+          deleteButton.addEventListener("click", async () => {
+            const targetUid = d.authUid || item.id;
+            const driverName = d.name || d.displayName || "this driver";
+            const driverNumber = d.driverId || d.employeeId || item.id;
+            const confirmed = window.confirm("PERMANENT ACCOUNT DELETION\n\nYou are about to permanently delete " + driverName + " (" + driverNumber + "), including their Firebase login and associated URF application, driver, training, leave, promotion, incident, disciplinary, and leadership records. This cannot be undone.\n\nContinue?");
+            if (!confirmed) return;
+            const finalConfirm = window.prompt("To confirm permanent deletion, type DELETE " + driverNumber);
+            if (finalConfirm !== "DELETE " + driverNumber) { message.textContent = "Deletion cancelled. Confirmation did not match."; return; }
+            deleteButton.disabled = true;
+            deleteButton.textContent = "DELETING ACCOUNT…";
+            save.disabled = true;
+            message.textContent = "";
+            try {
+              const result = await httpsCallable(functions, "deleteDriverAccount")({ uid: targetUid });
+              message.textContent = result.data?.message || "Driver account permanently deleted.";
+              const index = drivers.findIndex(driver => driver.id === item.id);
+              if (index !== -1) drivers.splice(index, 1);
+              summary.replaceChildren();
+              metric("Total drivers", drivers.length);
+              metric("Active drivers", countStatus("active"));
+              metric("On leave", countStatus("on leave"));
+              metric("Reviews completed", drivers.filter(driver => !!driver.data.performanceRating).length);
+              metric("Needs improvement", drivers.filter(driver => driver.data.performanceRating === "Needs Improvement").length);
+              render();
+            } catch (error) {
+              console.error("Permanent driver account deletion error:", error);
+              message.textContent = error.message || "Could not permanently delete this account. Check Cloud Functions deployment and permissions.";
+              deleteButton.disabled = false;
+              deleteButton.textContent = "PERMANENTLY DELETE DRIVER ACCOUNT";
+              save.disabled = false;
+            }
+          });
+          actions.appendChild(deleteButton);
+        }
+        actions.append(message);
+        edit.appendChild(actions);
         edit.addEventListener("submit", async event => {
           event.preventDefault(); save.disabled = true; save.textContent = "SAVING…"; message.textContent = "";
           const values = Object.fromEntries(new FormData(edit).entries());
