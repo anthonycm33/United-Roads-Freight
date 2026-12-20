@@ -353,11 +353,10 @@ exports.deleteDriverAccount = onCall({
     { name: "applications", fields: ["uid", "authUid", "applicantUid"], matchEmail: true },
     { name: "leaveRequests", fields: ["uid", "authUid"] },
     { name: "promotionRequests", fields: ["uid", "authUid"] },
-    { name: "trainingRecords", fields: ["driverUid", "trainerUid", "uid", "authUid"] },
+    { name: "trainingRecords", fields: ["driverUid", "uid", "authUid"] },
     { name: "incidentReports", fields: ["driverUid", "reporterUid", "uid", "authUid"], matchDriverDocId: true },
     { name: "disciplinaryRecords", fields: ["driverUid", "uid", "authUid"], matchDriverDocId: true },
     { name: "leadership", fields: [], matchDocId: true },
-    { name: "leadershipAudit", fields: ["actorUid", "targetUid"] }
   ];
 
   const refsToDelete = new Map();
@@ -373,6 +372,21 @@ exports.deleteDriverAccount = onCall({
       if (matchesField || matchesDocId || matchesDriverDocId || matchesEmail) {
         refsToDelete.set(spec.name + "/" + doc.id, { ref: doc.ref, collection: spec.name });
       }
+    }
+  }
+
+  // Preserve company audit continuity while anonymizing actions performed by the deleted account.
+  const leadershipAuditSnap = await db.collection("leadershipAudit").get();
+  for (const auditDoc of leadershipAuditSnap.docs) {
+    const auditData = auditDoc.data();
+    if (auditData.targetUid === uid) {
+      refsToDelete.set("leadershipAudit/" + auditDoc.id, { ref: auditDoc.ref, collection: "leadershipAudit" });
+    } else if (auditData.actorUid === uid) {
+      await auditDoc.ref.update({
+        actorUid: "deleted-account",
+        actorRole: "former-member",
+        details: { anonymized: true }
+      });
     }
   }
 
