@@ -1,4 +1,6 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const { defineSecret } = require("firebase-functions/params");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
@@ -507,4 +509,64 @@ exports.driverApplication = onCall({
       submittedAt:FieldValue.serverTimestamp() });
     return { status:"pending", existing:false };
   });
+});
+
+
+// The webhook is stored in Firebase Secret Manager, never in the website or Git.
+// Firestore creates this event only after the application is saved successfully.
+// Existing applications, review edits and duplicate form submissions do not trigger it.
+const hrApplicationsWebhook = defineSecret("URF_HR_APPLICATION_WEBHOOK");
+exports.notifyNewDriverApplication = onDocumentCreated({
+  document: "applications/{applicationId}",
+  region: "us-central1",
+  secrets: [hrApplicationsWebhook],
+  retry: true,
+  timeoutSeconds: 30
+}, async event => {
+  if (!event.data || event.data.get("status") !== "pending") return;
+  let url;
+  try {
+    url = new URL(hrApplicationsWebhook.value().trim());
+    if (url.protocol !== "https:" || url.hostname !== "discord.com" ||
+        url.username || url.password || url.port ||
+        !/^\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+$/.test(url.pathname) ||
+        url.search || url.hash) throw new Error("Invalid webhook");
+  } catch (_) {
+    logger.error("HR application notification webhook configuration is invalid.");
+    return;
+  }
+  // No name, email, account UID, answers, or HR notes are sent to Discord.
+  const payload = {
+    username: "URF Recruitment",
+    allowed_mentions: { parse: [] },
+    embeds: [{
+      title: "New Driver Application",
+      description: "A new United Roads Freight driver application has been submitted and is awaiting HR review.",
+      color: 0x1764b4,
+      fields: [{ name: "Status", value: "Pending HR Review" }],
+      url: "https://anthonycm33.github.io/United-Roads-Freight/driver-hub.html",
+      footer: { text: "URF Driver Hub · Open the Applications tab to review" }
+    }]
+  };
+  let response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      redirect: "error",
+      signal: AbortSignal.timeout(10000)
+    });
+  } catch (_) {
+    // Do not log the exception: it could contain the webhook credential.
+    throw new Error("Discord application notification network request failed.");
+  }
+  if (response.ok) {
+    logger.info("HR application notification delivered.");
+    return;
+  }
+  if (response.status === 429 || response.status >= 500) {
+    throw new Error("Discord application notification temporarily unavailable (HTTP " + response.status + ").");
+  }
+  logger.error("HR application notification rejected by Discord.", { status: response.status });
 });
