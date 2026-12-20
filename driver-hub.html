@@ -691,11 +691,30 @@ document.getElementById("register-form").addEventListener("submit",async event=>
  const button=document.getElementById("register-submit"),msg=document.getElementById("register-status");
  const name=document.getElementById("reg-name").value.trim(),address=document.getElementById("reg-email").value.trim().toLowerCase(),pwd=document.getElementById("reg-password").value;
  button.disabled=true;button.textContent="SUBMITTING…";msg.textContent="";
- let createdUser=null;
+ let applicantUser=null;
  try{
-  const credential=await createUserWithEmailAndPassword(auth,address,pwd);createdUser=credential.user;
+  try{
+   const credential=await createUserWithEmailAndPassword(auth,address,pwd);
+   applicantUser=credential.user;
+  }catch(authError){
+   if(authError.code!=="auth/email-already-in-use") throw authError;
+   // The account may have been created during an earlier failed submission.
+   // Sign in with the password the applicant entered and reuse that account.
+   const credential=await signInWithEmailAndPassword(auth,address,pwd);
+   applicantUser=credential.user;
+  }
+  const existingApplication=await getDocs(query(collection(db,"applications"),where("uid","==",applicantUser.uid)));
+  if(!existingApplication.empty){
+   const existingData=existingApplication.docs[0].data();
+   const existingStatus=String(existingData.status||"pending").toLowerCase();
+   await signOut(auth);
+   msg.textContent=existingStatus==="pending"
+    ?"An application is already on file for this account and is awaiting HR review. You do not need to submit another one."
+    :"An application is already on file for this account. Please sign in to check its status or contact HR.";
+   return;
+  }
   await addDoc(collection(db,"applications"),{
-   uid:createdUser.uid,name,email:address,discord:document.getElementById("reg-discord").value.trim(),
+   uid:applicantUser.uid,name,email:address,discord:document.getElementById("reg-discord").value.trim(),
    age:Number(document.getElementById("reg-age").value),
    atsExperience:document.getElementById("reg-ats-time").value.trim(),etsExperience:document.getElementById("reg-ets-time").value.trim(),
    game:document.getElementById("reg-game").value,previousVtc:document.getElementById("reg-vtc-history").value,
@@ -716,8 +735,12 @@ document.getElementById("register-form").addEventListener("submit",async event=>
   registerView.style.display="none";loginView.style.display="block";setStatus("Application submitted successfully. You can sign in after HR approval.");
  }catch(error){
   console.error("Registration error:",error);
-  if(createdUser){try{await signOut(auth);}catch(_){}}
-  msg.textContent=error.code==="auth/email-already-in-use"?"An account already exists with this email. Try signing in or resetting your password.":"Registration could not be completed. The application security rules may not be configured yet. Please contact URF HR.";
+  if(applicantUser){try{await signOut(auth);}catch(_){}}
+  msg.textContent=error.code==="auth/wrong-password"||error.code==="auth/invalid-credential"
+   ?"An account already exists with this email, but the password entered was not accepted. Use the correct password or select Forgot password."
+   :error.code==="auth/email-already-in-use"
+    ?"An account already exists with this email. Sign in or reset the password, then complete the application."
+    :"Registration could not be completed. Please try again or contact URF HR.";
  }finally{button.disabled=false;button.textContent="CREATE ACCOUNT & SUBMIT APPLICATION";}
 });
 
