@@ -13,5 +13,9 @@
     "firebase-admin": "^13.0.2",
     "firebase-functions": "^6.3.2"
   },
-  "description": "United Roads Freight Firebase Cloud Functions"
+  "description": "United Roads Freight Firebase Cloud Functions",
+  "overrides": {
+    "@firebase/database-types": "1.0.22",
+    "@firebase/database-compat": "2.1.7"
+  }
 }
