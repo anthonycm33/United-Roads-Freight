@@ -353,7 +353,7 @@ exports.deleteDriverAccount = onCall({
 
   const cleanup = [
     { name: "drivers", fields: ["authUid"], matchDocId: true },
-    { name: "driverTruckyStats", fields: [], matchDocId: true },
+    { name: "driverTruckyStats", fields: ["uid", "authUid", "driverUid"], matchDocId: true, matchDriverDocId: true },
     { name: "applications", fields: ["uid", "authUid", "applicantUid"], matchEmail: true },
     { name: "leaveRequests", fields: ["uid", "authUid"] },
     { name: "promotionRequests", fields: ["uid", "authUid"] },
@@ -402,6 +402,16 @@ exports.deleteDriverAccount = onCall({
       deletedCounts[item.collection] = (deletedCounts[item.collection] || 0) + 1;
     });
     await batch.commit();
+  }
+
+  // Preserve company announcements while removing references to the deleted account.
+  const announcementsSnap = await db.collection("companyAnnouncements").get();
+  for (const announcementDoc of announcementsSnap.docs) {
+    const announcement = announcementDoc.data();
+    const updates = {};
+    if (announcement.createdBy === uid) updates.createdBy = "deleted-account";
+    if (announcement.updatedBy === uid) updates.updatedBy = "deleted-account";
+    if (Object.keys(updates).length) await announcementDoc.ref.update(updates);
   }
 
   // Anonymous audit: no target UID, name, email, driver ID, or actor UID is retained.
