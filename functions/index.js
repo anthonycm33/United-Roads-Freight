@@ -346,7 +346,11 @@ exports.deleteDriverAccount = onCall({
     await getAuth().deleteUser(uid);
   } catch (error) {
     if (error.code !== "auth/user-not-found") {
-      logger.error("Driver Auth deletion failed", { code: error.code || "unknown" });
+      logger.error("Driver Auth deletion failed", {
+        code: error.code || "unknown",
+        message: error.message || "No error message supplied",
+        errorInfo: error.errorInfo || null
+      });
       throw new HttpsError("internal", "Firebase could not disable the driver's login. No Firestore records were deleted.");
     }
   }
