@@ -108,7 +108,11 @@ service cloud.firestore {
 
     match /leadership/{userId} {
       allow get: if signedIn() && request.auth.uid == userId;
-      allow list: if isExecutive();
+      // HR may query only the Training department trainer directory.
+      // Executive leadership administration remains restricted to executives.
+      allow list: if isExecutive()
+        || (isHR() && resource.data.role == 'trainer'
+          && resource.data.department == 'Training');
       allow create, update, delete: if false;
     }
 
