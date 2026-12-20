@@ -1,0 +1,296 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function leadership() {
+      return get(/databases/$(database)/documents/leadership/$(request.auth.uid)).data;
+    }
+
+    function hasRole(roles) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/leadership/$(request.auth.uid))
+        && leadership().role in roles;
+    }
+
+    function isExecutive() {
+      return hasRole(['admin', 'coo']);
+    }
+
+    function isHR() {
+      return hasRole(['hr', 'chro', 'director_operations', 'operations_manager']);
+    }
+
+    function canManageDrivers() {
+      return isExecutive() || isHR();
+    }
+
+    function canDeleteApplications() {
+      return hasRole(['admin', 'ceo', 'coo', 'hr', 'chro', 'director_operations', 'operations_manager']);
+    }
+
+    function isDepartmentManager() {
+      return hasRole(['department_manager'])
+        && leadership().department is string
+        && leadership().department.size() > 0;
+    }
+
+    function isTrainingStaff() {
+      return hasRole(['trainer']) && leadership().department == 'Training';
+    }
+
+    function isOperationsReviewer() {
+      return hasRole(['director_operations', 'operations_manager']);
+    }
+
+    function canIssueDiscipline() {
+      return isExecutive() || hasRole(['hr', 'chro']);
+    }
+
+    function canReviewIncidents() {
+      return canIssueDiscipline() || isOperationsReviewer();
+    }
+
+    function isPRStaff() {
+      return hasRole(['cpro', 'public_relations', 'pr', 'pr_manager', 'public_relations_manager'])
+        || (isDepartmentManager() && leadership().department == 'Public Relations');
+    }
+
+    function canManageCompanyEvents() {
+      return isExecutive() || isPRStaff();
+    }
+
+    match /drivers/{driverId} {
+      allow get, list: if signedIn()
+        && (resource.data.authUid == request.auth.uid
+          || canManageDrivers()
+          || (isDepartmentManager() && resource.data.department == leadership().department));
+
+      allow update: if signedIn()
+        && resource.data.authUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'phone', 'discord', 'location', 'preferredTruck', 'bio', 'profileUpdatedAt'
+        ]);
+
+      allow update: if signedIn()
+        && isDepartmentManager()
+        && resource.data.department == leadership().department
+        && request.resource.data.department == resource.data.department
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'truck', 'status', 'managementUpdatedAt', 'managementUpdatedBy'
+        ])
+        && request.resource.data.managementUpdatedBy == request.auth.uid;
+
+      allow create, delete: if canManageDrivers();
+      allow update: if canManageDrivers();
+    }
+
+    match /trainingRecords/{recordId} {
+      allow get, list: if signedIn()
+        && (resource.data.driverUid == request.auth.uid
+          || (isTrainingStaff() && resource.data.trainerUid == request.auth.uid)
+          || canManageDrivers());
+
+      allow create, delete: if canManageDrivers();
+      allow update: if canManageDrivers();
+
+      allow update: if signedIn()
+        && isTrainingStaff()
+        && resource.data.trainerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'progress', 'dayChecks', 'notes', 'startDate', 'completionDate', 'lastUpdated', 'roadTest'
+        ]);
+    }
+
+    match /leadership/{userId} {
+      allow get: if signedIn() && request.auth.uid == userId;
+      allow list: if isExecutive();
+      allow create, update, delete: if false;
+    }
+
+    match /publicCompanyStats/{documentId} {
+      allow get: if documentId == 'trucky';
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /applications/{applicationId} {
+      // This allowlist matches every field currently submitted by driver-hub.html.
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasAll([
+          'uid', 'name', 'email', 'discord', 'age', 'atsExperience', 'etsExperience',
+          'game', 'previousVtc', 'previousVtcNames', 'drivingExperience', 'drivingPlatform',
+          'scheduledConvoys', 'convoyRules', 'singlePlayerInterest', 'realisticDriving',
+          'availableDays', 'availableTimes', 'companyEvents', 'mileagePolicy',
+          'reasonForJoining', 'professionalism', 'conflictHandling', 'handbookAgreement',
+          'respectAgreement', 'heardAboutUs', 'additionalInfo', 'status', 'submittedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'email', 'discord', 'age', 'atsExperience', 'etsExperience',
+          'game', 'previousVtc', 'previousVtcNames', 'drivingExperience', 'drivingPlatform',
+          'scheduledConvoys', 'convoyRules', 'singlePlayerInterest', 'realisticDriving',
+          'availableDays', 'availableTimes', 'companyEvents', 'mileagePolicy',
+          'reasonForJoining', 'professionalism', 'conflictHandling', 'handbookAgreement',
+          'respectAgreement', 'heardAboutUs', 'additionalInfo', 'status', 'submittedAt'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.email is string
+        && request.resource.data.submittedAt == request.time;
+
+      allow get, list: if signedIn()
+        && (resource.data.uid == request.auth.uid || canManageDrivers());
+
+      allow update: if canManageDrivers()
+        && resource.data.status == 'pending'
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reviewedAt', 'reviewedBy', 'reviewNotes'
+        ]);
+
+      allow delete: if canDeleteApplications();
+    }
+
+    match /leaveRequests/{requestId} {
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'Pending';
+
+      allow read: if signedIn()
+        && (resource.data.uid == request.auth.uid || isHR() || isExecutive());
+
+      allow update: if signedIn() && (isHR() || isExecutive());
+      allow delete: if false;
+    }
+
+    match /promotionRequests/{requestId} {
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'Pending';
+
+      allow read: if signedIn()
+        && (resource.data.uid == request.auth.uid || isHR() || isExecutive());
+
+      allow update: if signedIn()
+        && (isHR() || isExecutive())
+        && resource.data.status == 'Pending'
+        && request.resource.data.status in ['Approved', 'Rejected']
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reviewedAt', 'reviewedBy', 'reviewNotes'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /companyEvents/{eventId} {
+      allow get, list: if signedIn();
+
+      allow create: if canManageCompanyEvents()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.date is string
+        && request.resource.data.status in ['Scheduled', 'Cancelled'];
+
+      allow update: if canManageCompanyEvents()
+        && request.resource.data.updatedBy == request.auth.uid;
+
+      allow delete: if canManageCompanyEvents();
+    }
+
+    match /companyAnnouncements/{announcementId} {
+      allow get, list: if signedIn();
+
+      allow create: if canManageCompanyEvents()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.body is string
+        && request.resource.data.status in ['Published', 'Draft'];
+
+      allow update: if canManageCompanyEvents()
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.body is string
+        && request.resource.data.status in ['Published', 'Draft'];
+
+      allow delete: if canManageCompanyEvents();
+    }
+
+    match /driverTruckyStats/{userId} {
+      allow get: if signedIn() && request.auth.uid == userId;
+      allow list, create, update, delete: if false;
+    }
+
+    match /incidentReports/{reportId} {
+      allow create: if signedIn()
+        && (canReviewIncidents()
+          || (isDepartmentManager()
+            && request.resource.data.driverDocId is string
+            && exists(/databases/$(database)/documents/drivers/$(request.resource.data.driverDocId))
+            && get(/databases/$(database)/documents/drivers/$(request.resource.data.driverDocId)).data.department == leadership().department))
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.status == 'Submitted'
+        && request.resource.data.keys().hasAll([
+          'driverDocId', 'driverUid', 'driverName', 'department', 'incidentDate',
+          'category', 'details', 'reporterUid', 'reporterName', 'status', 'submittedAt'
+        ])
+        && request.resource.data.details is string
+        && request.resource.data.details.size() > 0
+        && request.resource.data.submittedAt == request.time;
+
+      allow get, list: if signedIn()
+        && (canReviewIncidents() || resource.data.reporterUid == request.auth.uid);
+
+      allow update: if signedIn()
+        && ((canReviewIncidents() && request.resource.data.status == 'Reviewed')
+          || (canIssueDiscipline() && request.resource.data.status == 'Action Issued'))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reviewedBy', 'reviewedAt'
+        ])
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time;
+
+      allow delete: if canReviewIncidents();
+    }
+
+    match /disciplinaryRecords/{recordId} {
+      allow get, list: if signedIn() && canIssueDiscipline();
+
+      allow create: if signedIn()
+        && canIssueDiscipline()
+        && request.resource.data.issuedBy == request.auth.uid
+        && request.resource.data.status == 'Active'
+        && request.resource.data.actionType in [
+          'Written Warning', 'First Warning', 'Second Warning', 'Final Warning', 'Probation', 'Suspension'
+        ]
+        && request.resource.data.keys().hasAll([
+          'incidentReportId', 'driverDocId', 'driverUid', 'driverName', 'department',
+          'actionType', 'effectiveDate', 'endDate', 'notes', 'status', 'issuedBy', 'issuedAt'
+        ])
+        && request.resource.data.issuedAt == request.time;
+
+      allow update: if signedIn()
+        && canIssueDiscipline()
+        && resource.data.status == 'Active'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'closureReason', 'closedBy', 'closedByName', 'closedAt', 'statusHistory'
+        ])
+        && request.resource.data.status in ['Resolved', 'Completed', 'Lifted']
+        && request.resource.data.closureReason is string
+        && request.resource.data.closureReason.size() > 0
+        && request.resource.data.closedBy == request.auth.uid
+        && request.resource.data.closedAt == request.time
+        && request.resource.data.statusHistory is list;
+
+      allow delete: if false;
+    }
+  }
+}
