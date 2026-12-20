@@ -353,6 +353,7 @@ exports.deleteDriverAccount = onCall({
 
   const cleanup = [
     { name: "drivers", fields: ["authUid"], matchDocId: true },
+    { name: "driverTruckyStats", fields: [], matchDocId: true },
     { name: "applications", fields: ["uid", "authUid", "applicantUid"], matchEmail: true },
     { name: "leaveRequests", fields: ["uid", "authUid"] },
     { name: "promotionRequests", fields: ["uid", "authUid"] },
