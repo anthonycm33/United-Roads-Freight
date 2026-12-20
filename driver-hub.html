@@ -99,9 +99,10 @@ body.authenticated .panel{width:100%;padding:26px}
 </div>
 <div id="applicant-status-view" class="login" style="display:none">
 <h2>Application Status</h2>
-<p class="muted">Your URF driver application is linked to this account.</p>
+<p class="muted">Check the application associated with your URF login.</p>
 <div class="profile-field"><small>Current status</small><strong id="applicant-status-value">Checking…</strong></div>
 <div id="applicant-status-message" class="status" role="status" aria-live="polite"></div>
+<button id="resume-application" type="button" style="display:none">COMPLETE APPLICATION</button>
 <button id="applicant-status-signout" class="secondary" type="button">SIGN OUT</button>
 </div>
 <div id="register-view" class="login" style="display:none">
@@ -672,6 +673,7 @@ const db = getFirestore(app);
 const functions = getFunctions(app, "us-central1");
 const manageLeadership = httpsCallable(functions, "manageLeadership");
 const linkTruckySteamId = httpsCallable(functions, "linkTruckySteamId");
+const driverApplication = httpsCallable(functions, "driverApplication");
 
 const form = document.getElementById('login-form');
 const email = document.getElementById('email');
@@ -682,39 +684,51 @@ const loginView = document.getElementById('login-view');
 const signedView = document.getElementById('signed-view');
 const setStatus = (message) => status.textContent = message;
 const registerView=document.getElementById("register-view");
-if(new URLSearchParams(window.location.search).get("apply")==="1"){loginView.style.display="none";registerView.style.display="block";document.getElementById("reg-name").focus();}
+let registrationInProgress=false;
+let registrationOpen=new URLSearchParams(window.location.search).get("apply")==="1";
+let authViewVersion=0;
+const resumeApplication=document.getElementById("resume-application");
+const applicantStatusView=document.getElementById("applicant-status-view");
+function showRegistration(){
+  registrationOpen=true;
+  loginView.style.display="none";
+  applicantStatusView.style.display="none";
+  registerView.style.display="block";
+}
+if(registrationOpen) showRegistration();
 document.getElementById("applicant-status-signout").addEventListener("click",()=>signOut(auth));
-document.getElementById("show-register").addEventListener("click",()=>{loginView.style.display="none";registerView.style.display="block";setStatus("");});
-document.getElementById("back-login").addEventListener("click",()=>{registerView.style.display="none";loginView.style.display="block";document.getElementById("register-status").textContent="";});
+resumeApplication.addEventListener("click",async()=>{
+  const address=auth.currentUser?.email||"";
+  registrationOpen=true;
+  try {
+    await signOut(auth);
+    document.getElementById("reg-email").value=address;
+    showRegistration();
+  } catch(error) { registrationOpen=false; document.getElementById("applicant-status-message").textContent="Unable to open the application. Please try again."; }
+});
+document.getElementById("show-register").addEventListener("click",()=>{showRegistration();setStatus("");});
+document.getElementById("back-login").addEventListener("click",()=>{
+  if(registrationInProgress) return;
+  registrationOpen=false;
+  registerView.style.display="none";loginView.classList.remove("hide");loginView.style.display="block";
+  document.getElementById("register-status").textContent="";
+});
 document.getElementById("register-form").addEventListener("submit",async event=>{
- event.preventDefault();
- const button=document.getElementById("register-submit"),msg=document.getElementById("register-status");
- const name=document.getElementById("reg-name").value.trim(),address=document.getElementById("reg-email").value.trim().toLowerCase(),pwd=document.getElementById("reg-password").value;
- button.disabled=true;button.textContent="SUBMITTING…";msg.textContent="";
- let applicantUser=null;
- try{
-  try{
-   const credential=await createUserWithEmailAndPassword(auth,address,pwd);
-   applicantUser=credential.user;
-  }catch(authError){
-   if(authError.code!=="auth/email-already-in-use") throw authError;
-   // The account may have been created during an earlier failed submission.
-   // Sign in with the password the applicant entered and reuse that account.
-   const credential=await signInWithEmailAndPassword(auth,address,pwd);
-   applicantUser=credential.user;
-  }
-  const existingApplication=await getDocs(query(collection(db,"applications"),where("uid","==",applicantUser.uid)));
-  if(!existingApplication.empty){
-   const existingData=existingApplication.docs[0].data();
-   const existingStatus=String(existingData.status||"pending").toLowerCase();
-   await signOut(auth);
-   msg.textContent=existingStatus==="pending"
-    ?"An application is already on file for this account and is awaiting HR review. You do not need to submit another one."
-    :"An application is already on file for this account. Please sign in to check its status or contact HR.";
-   return;
-  }
-  await addDoc(collection(db,"applications"),{
-   uid:applicantUser.uid,name,email:address,discord:document.getElementById("reg-discord").value.trim(),
+  event.preventDefault();
+  if(registrationInProgress) return;
+  const button=document.getElementById("register-submit"),msg=document.getElementById("register-status");
+  const name=document.getElementById("reg-name").value.trim(),address=document.getElementById("reg-email").value.trim().toLowerCase(),pwd=document.getElementById("reg-password").value;
+  button.disabled=true;button.textContent="SUBMITTING…";msg.textContent="";
+  registrationInProgress=true;
+  ++authViewVersion;
+  try {
+    try { await createUserWithEmailAndPassword(auth,address,pwd); }
+    catch(error) {
+      if(error.code!=="auth/email-already-in-use") throw error;
+      await signInWithEmailAndPassword(auth,address,pwd);
+    }
+    const result=await driverApplication({operation:"submit",application:{
+      name,discord:document.getElementById("reg-discord").value.trim(),
    age:Number(document.getElementById("reg-age").value),
    atsExperience:document.getElementById("reg-ats-time").value.trim(),etsExperience:document.getElementById("reg-ets-time").value.trim(),
    game:document.getElementById("reg-game").value,previousVtc:document.getElementById("reg-vtc-history").value,
@@ -726,22 +740,28 @@ document.getElementById("register-form").addEventListener("submit",async event=>
    mileagePolicy:document.getElementById("reg-mileage").value,reasonForJoining:document.getElementById("reg-why").value.trim(),
    professionalism:document.getElementById("reg-professional").value.trim(),conflictHandling:document.getElementById("reg-disagreement").value.trim(),
    handbookAgreement:document.getElementById("reg-handbook").value,respectAgreement:document.getElementById("reg-respect").value,
-   heardAboutUs:document.getElementById("reg-source").value.trim(),additionalInfo:document.getElementById("reg-extra").value.trim(),
-   status:"pending",submittedAt:serverTimestamp()
-  });
-  await signOut(auth);
-  document.getElementById("register-form").reset();
-  msg.textContent="Your application has been submitted. HR will review it before Driver Hub access is enabled.";
-  registerView.style.display="none";loginView.style.display="block";setStatus("Application submitted successfully. You can sign in after HR approval.");
- }catch(error){
-  console.error("Registration error:",error);
-  if(applicantUser){try{await signOut(auth);}catch(_){}}
-  msg.textContent=error.code==="auth/wrong-password"||error.code==="auth/invalid-credential"
-   ?"An account already exists with this email, but the password entered was not accepted. Use the correct password or select Forgot password."
-   :error.code==="auth/email-already-in-use"
-    ?"An account already exists with this email. Sign in or reset the password, then complete the application."
-    :"Registration could not be completed. Please try again or contact URF HR.";
- }finally{button.disabled=false;button.textContent="CREATE ACCOUNT & SUBMIT APPLICATION";}
+   heardAboutUs:document.getElementById("reg-source").value.trim(),additionalInfo:document.getElementById("reg-extra").value.trim()
+    }});
+    registrationOpen=false;
+    await signOut(auth);
+    document.getElementById("register-form").reset();
+    registerView.style.display="none";loginView.classList.remove("hide");loginView.style.display="block";
+    applicantStatusView.style.display="none";
+    setStatus(result.data.existing
+      ?"An application is already on file. Sign in to check its status."
+      :"Application submitted successfully. Sign in any time to check your status.");
+  } catch(error) {
+    console.error("Registration error:",error);
+    if(auth.currentUser){try{await signOut(auth);}catch(_){}}
+    showRegistration();
+    msg.textContent=error.code==="auth/wrong-password"||error.code==="auth/invalid-credential"
+      ?"The existing account password was not accepted. Use the correct password or Forgot password."
+      :error.code==="functions/invalid-argument"||error.code==="functions/failed-precondition"
+       ?error.message
+       :"Application was not confirmed. Your account is preserved; retry or contact URF HR. ("+(error.code||"unknown error")+")";
+  } finally {
+    registrationInProgress=false;button.disabled=false;button.textContent="CREATE ACCOUNT & SUBMIT APPLICATION";
+  }
 });
 
 // Dashboard visibility is controlled only after Firestore access is verified.
@@ -2224,6 +2244,13 @@ async function loadApplications() {
           const batch=writeBatch(db);
           const applicationRef=doc(db,"applications",applicationDoc.id);
           if(decision==="approved"){
+            if(!data.uid || typeof data.uid!=="string") throw new Error("Application is missing its account UID.");
+            const existingDrivers=await getDocs(query(collection(db,"drivers"),where("authUid","==",data.uid)));
+            const existingTraining=await getDocs(query(collection(db,"trainingRecords"),where("driverUid","==",data.uid)));
+            if(!existingDrivers.empty || !existingTraining.empty){
+              message.textContent="Existing driver or training records found. No records were changed. Contact HR to reconcile this application.";
+              approve.disabled=false;reject.disabled=false;return;
+            }
             const driverRef=doc(collection(db,"drivers"));
             const trainingRef=doc(collection(db,"trainingRecords"));
             const startDate=new Date().toISOString().slice(0,10);
@@ -2255,12 +2282,12 @@ async function loadApplications() {
             internalNotes:notes.value.trim()
           });
           await batch.commit();
-          message.textContent=decision==="approved"?"Approved. Driver profile created.":"Application rejected.";
-          card.remove();
-          if(!list.children.length) list.innerHTML='<div class="empty-state">There are no pending applications right now.</div>';
+          const confirmation=document.createElement("div");confirmation.className="empty-state";confirmation.setAttribute("role","status");
+          confirmation.textContent=decision==="approved"?"Approved. Driver profile and training record created.":"Application rejected.";
+          card.replaceWith(confirmation);
         }catch(error){
           console.error("Application review error:",error);
-          message.textContent="Could not process this application. Check your HR permissions and Firestore rules.";
+          message.textContent="Could not process this application. Check permissions and refresh before retrying. ("+(error.code||"unknown error")+")";
           approve.disabled=false;reject.disabled=false;
         }
       }
@@ -2543,6 +2570,7 @@ const showValue = (id, value, fallback) => {
 document.querySelectorAll(".dashboard-nav [data-view]").forEach(button => {
   button.addEventListener("click", () => {
     const target = button.dataset.view;
+    if(target==="applications") loadApplications();
     document.querySelectorAll(".dashboard-nav [data-view]").forEach(item => item.classList.toggle("active", item === button));
     document.querySelectorAll(".dash-section").forEach(section => section.classList.toggle("active", section.id === "view-" + target));
   });
@@ -2774,10 +2802,16 @@ async function loadMyTruckyStats(uid) {
 }
 
 onAuthStateChanged(auth, async (user) => {
+  if(registrationInProgress) return;
+  const version=++authViewVersion;
   if (user) { registerView.style.display="none"; loginView.classList.add("hide"); }
   if (!user) {
     document.body.classList.remove("authenticated");
+    applicantStatusView.style.display="none";
+    resumeApplication.style.display="none";
     loginView.classList.remove("hide");
+    loginView.style.display=registrationOpen?"none":"block";
+    registerView.style.display=registrationOpen?"block":"none";
     signedView.classList.remove("show");
     currentDriverRef=null;currentDriverData=null;currentUser=null;currentLeadership=null;
     return;
@@ -2787,6 +2821,7 @@ onAuthStateChanged(auth, async (user) => {
     const leadershipData=leadershipSnap.exists()?leadershipSnap.data():null;
     const driversQuery=query(collection(db,"drivers"),where("authUid","==",user.uid));
     const driverSnap=await getDocs(driversQuery);
+    if(version!==authViewVersion || auth.currentUser?.uid!==user.uid) return;
     const isAuthorized=!!leadershipData||!driverSnap.empty;
     if(!isAuthorized){
       document.body.classList.remove("authenticated");
@@ -2796,28 +2831,32 @@ onAuthStateChanged(auth, async (user) => {
       applicantView.style.display="block";
       const statusValue=document.getElementById("applicant-status-value");
       const statusMessage=document.getElementById("applicant-status-message");
+      resumeApplication.style.display="none";
+      statusValue.textContent="Checking…";statusMessage.textContent="";
       try{
-        const applicationSnap=await getDocs(query(collection(db,"applications"),where("uid","==",user.uid)));
-        if(applicationSnap.empty){
+        const result=await driverApplication({operation:"status"});
+        if(version!==authViewVersion || auth.currentUser?.uid!==user.uid) return;
+        const applicationStatus=result.data.status;
+        if(applicationStatus==="not_found"){
           statusValue.textContent="Application not found";
-          statusMessage.textContent="We could not find an application linked to this account. Please contact URF HR.";
+          statusMessage.textContent="No application is on file. Complete it using your existing email and password.";
+          resumeApplication.style.display="block";
         }else{
-          const applicationData=applicationSnap.docs[0].data();
-          const applicationStatus=String(applicationData.status||"pending").toLowerCase();
           statusValue.textContent=applicationStatus==="pending"?"Pending HR Review":applicationStatus.charAt(0).toUpperCase()+applicationStatus.slice(1);
           if(applicationStatus==="pending") statusMessage.textContent="Your application has been received and is waiting for HR review. You can sign in here later to check for updates.";
-          else if(applicationStatus==="rejected") statusMessage.textContent=applicationData.applicantMessage||"Your application was not approved. Please contact URF HR if you have questions.";
+          else if(applicationStatus==="rejected") statusMessage.textContent="Your application was not approved. Please contact URF HR if you have questions.";
           else statusMessage.textContent="Your application has been updated. If approved, sign out and sign back in to access the Driver Hub.";
         }
       }catch(applicationError){
+        if(version!==authViewVersion || auth.currentUser?.uid!==user.uid) return;
         console.error("Applicant status lookup failed:",applicationError);
         statusValue.textContent="Unable to load";
-        statusMessage.textContent="Your account is signed in, but Firestore permissions do not currently allow it to read its application status. Please contact URF HR.";
+        statusMessage.textContent="Your application status could not be checked. Refresh or contact URF HR. Do not create another account.";
       }
       return;
     }
-    const applicantView=document.getElementById("applicant-status-view");
-    if(applicantView) applicantView.style.display="none";
+    registrationOpen=false;
+    applicantStatusView.style.display="none";
     document.body.classList.add("authenticated");
     loginView.classList.add("hide");signedView.classList.add("show");
     showValue("profile-email",user.email,"Not available");
@@ -2874,8 +2913,14 @@ onAuthStateChanged(auth, async (user) => {
     }
     signedStatus.textContent = "";
   } catch (error) {
+    if(version!==authViewVersion || auth.currentUser?.uid!==user.uid) return;
     console.error("Driver profile error:", error);
-    signedStatus.textContent = "Your account is signed in, but your driver record could not be loaded. Check Firestore access or contact an administrator.";
+    if(!signedView.classList.contains("show")){
+      applicantStatusView.style.display="block";
+      resumeApplication.style.display="none";
+      document.getElementById("applicant-status-value").textContent="Unable to load";
+      document.getElementById("applicant-status-message").textContent="Account access could not be verified. Refresh or contact HR.";
+    }else signedStatus.textContent = "Your account is signed in, but your driver record could not be loaded. Check Firestore access or contact an administrator.";
   }
 });
 </script>

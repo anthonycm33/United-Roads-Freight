@@ -119,32 +119,20 @@ service cloud.firestore {
     }
 
     match /applications/{applicationId} {
-      // This allowlist matches every field currently submitted by driver-hub.html.
-      allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.status == 'pending'
-        && request.resource.data.keys().hasAll([
-          'uid', 'name', 'email', 'discord', 'age', 'atsExperience', 'etsExperience',
-          'game', 'previousVtc', 'previousVtcNames', 'drivingExperience', 'drivingPlatform',
-          'scheduledConvoys', 'convoyRules', 'singlePlayerInterest', 'realisticDriving',
-          'availableDays', 'availableTimes', 'companyEvents', 'mileagePolicy',
-          'reasonForJoining', 'professionalism', 'conflictHandling', 'handbookAgreement',
-          'respectAgreement', 'heardAboutUs', 'additionalInfo', 'status', 'submittedAt'
-        ])
-        && request.resource.data.keys().hasOnly([
-          'uid', 'name', 'email', 'discord', 'age', 'atsExperience', 'etsExperience',
-          'game', 'previousVtc', 'previousVtcNames', 'drivingExperience', 'drivingPlatform',
-          'scheduledConvoys', 'convoyRules', 'singlePlayerInterest', 'realisticDriving',
-          'availableDays', 'availableTimes', 'companyEvents', 'mileagePolicy',
-          'reasonForJoining', 'professionalism', 'conflictHandling', 'handbookAgreement',
-          'respectAgreement', 'heardAboutUs', 'additionalInfo', 'status', 'submittedAt'
-        ])
-        && request.resource.data.name is string
-        && request.resource.data.email is string
-        && request.resource.data.submittedAt == request.time;
+      // Applicants use the authenticated driverApplication callable so that
+      // private HR notes are never returned to an applicant.
+      allow create: if false;
+      allow get, list: if canManageDrivers();
 
-      allow get, list: if signedIn()
-        && (resource.data.uid == request.auth.uid || canManageDrivers());
+      allow update: if canManageDrivers()
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.reviewUpdatedBy == request.auth.uid
+        && request.resource.data.reviewUpdatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'interviewResult', 'interviewDate', 'interviewTime', 'interviewerName',
+          'internalNotes', 'reviewUpdatedBy', 'reviewUpdatedAt'
+        ]);
 
       allow update: if canManageDrivers()
         && resource.data.status == 'pending'
@@ -152,7 +140,8 @@ service cloud.firestore {
         && request.resource.data.reviewedBy == request.auth.uid
         && request.resource.data.reviewedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'reviewedAt', 'reviewedBy', 'reviewNotes'
+          'status', 'reviewedAt', 'reviewedBy', 'reviewNotes',
+          'interviewResult', 'interviewDate', 'interviewTime', 'interviewerName', 'internalNotes'
         ]);
 
       allow delete: if canDeleteApplications();
