@@ -2047,6 +2047,8 @@ async function loadApplications() {
       const data=applicationDoc.data();
       const applicationStatus=String(data.status||"pending").toLowerCase();
       const historical=applicationStatus!=="pending";
+      const applicationRole=String(currentLeadership?.role||"").toLowerCase();
+      const canDeleteApplication=["admin","ceo","coo","hr","chro","director_operations","operations_manager"].includes(applicationRole);
       const card=document.createElement("article");card.className="training-record";
       const title=document.createElement("h3");title.textContent=data.name||"Unnamed applicant";card.appendChild(title);
       const statusLine=document.createElement("p");statusLine.className="muted";
@@ -2060,6 +2062,30 @@ async function loadApplications() {
         const historyDetails=document.createElement("div");historyDetails.className="profile-grid";
         [["Interview result",data.interviewResult||"Not recorded"],["Interview date",data.interviewDate||"Not scheduled"],["Interview time",data.interviewTime||"Not scheduled"],["Interviewer",data.interviewerName||"Not assigned"],["Private HR comments",data.internalNotes||"None recorded"],["Reviewed by",data.reviewedBy||"Not recorded"],["Review date",data.reviewedAt?.toDate?.().toLocaleString?.()||"Not recorded"]].forEach(([label,value])=>{const item=document.createElement("div");item.className="profile-field";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=safeText(value);item.append(small,strong);historyDetails.appendChild(item);});
         card.appendChild(historyDetails);
+        if(canDeleteApplication){
+          const deleteButton=document.createElement("button");
+          deleteButton.type="button";
+          deleteButton.className="secondary";
+          deleteButton.textContent="DELETE APPLICATION";
+          deleteButton.style.marginTop="14px";
+          deleteButton.addEventListener("click",async()=>{
+            const applicantName=data.name||"this applicant";
+            if(!window.confirm("Permanently delete the application for "+applicantName+"? This cannot be undone.")) return;
+            deleteButton.disabled=true;
+            deleteButton.textContent="DELETING…";
+            try{
+              await deleteDoc(doc(db,"applications",applicationDoc.id));
+              card.remove();
+              if(!list.children.length) list.innerHTML='<div class="empty-state">There are no applications in this category.</div>';
+            }catch(error){
+              console.error("Application deletion error:",error);
+              deleteButton.disabled=false;
+              deleteButton.textContent="DELETE APPLICATION";
+              window.alert("The application could not be deleted. Confirm your leadership role and Firestore permissions.");
+            }
+          });
+          card.appendChild(deleteButton);
+        }
         list.appendChild(card);
         return;
       }
@@ -2098,6 +2124,30 @@ async function loadApplications() {
         }finally{saveReview.disabled=false;saveReview.textContent="SAVE HR REVIEW";}
       });
       card.append(saveReview,reviewMessage);
+      if(canDeleteApplication){
+        const deleteButton=document.createElement("button");
+        deleteButton.type="button";
+        deleteButton.className="secondary";
+        deleteButton.textContent="DELETE APPLICATION";
+        deleteButton.style.marginTop="14px";
+        deleteButton.addEventListener("click",async()=>{
+          const applicantName=data.name||"this applicant";
+          if(!window.confirm("Permanently delete the application for "+applicantName+"? This cannot be undone.")) return;
+          deleteButton.disabled=true;
+          deleteButton.textContent="DELETING…";
+          try{
+            await deleteDoc(doc(db,"applications",applicationDoc.id));
+            card.remove();
+            if(!list.children.length) list.innerHTML='<div class="empty-state">There are no applications in this category.</div>';
+          }catch(error){
+            console.error("Application deletion error:",error);
+            deleteButton.disabled=false;
+            deleteButton.textContent="DELETE APPLICATION";
+            window.alert("The application could not be deleted. Confirm your leadership role and Firestore permissions.");
+          }
+        });
+        card.appendChild(deleteButton);
+      }
       const actions=document.createElement("div");actions.className="profile-grid";
       const approve=document.createElement("button");approve.type="button";approve.textContent="APPROVE & CREATE DRIVER";
       const reject=document.createElement("button");reject.type="button";reject.className="secondary";reject.textContent="REJECT APPLICATION";
