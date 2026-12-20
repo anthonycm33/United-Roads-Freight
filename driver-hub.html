@@ -88,6 +88,7 @@ body.authenticated .panel{width:100%;padding:26px}
 .application-alert p{margin:5px 0 0;color:#c0d8ef;font-size:13px}
 .application-alert-actions{display:flex;flex-wrap:wrap;gap:8px}
 .application-alert-actions button{width:auto;margin:0;padding:9px 12px;font-size:12px}
+[id^="handbook-"][hidden]{display:none!important}
 </style>
 <link rel="stylesheet" href="urf-modern.css?v=1">
 </head>
@@ -163,6 +164,7 @@ body.authenticated .panel{width:100%;padding:26px}
     <button type="button" class="active" data-view="overview">Overview</button>
     <button type="button" data-view="profile">My Profile</button>
     <button type="button" data-view="training">Training</button>
+    <button type="button" id="handbook-nav" data-view="handbook" hidden>Company Handbook</button>
     <button type="button" data-view="convoys">Convoys & Events</button>
     <button type="button" data-view="requests">Requests</button>
     <button type="button" data-view="announcements">Announcements</button>
@@ -179,6 +181,7 @@ body.authenticated .panel{width:100%;padding:26px}
     </div>
   </aside>
   <section id="view-overview" class="dash-section active">
+    <button type="button" id="handbook-notice" class="secondary" hidden style="margin-bottom:16px">Company Handbook · Acknowledgment required</button>
     <div class="overview-hero">
       <div><h2>Welcome back, <span id="overview-welcome-name">Driver</span>.</h2></div>
       
@@ -217,6 +220,44 @@ body.authenticated .panel{width:100%;padding:26px}
       <div class="trucky-monthly-summary"><strong>MONTHLY DRIVING TOTALS</strong><span id="trucky-monthly-total">Loading monthly totals…</span><span id="trucky-last-updated">Last statistics update: —</span></div>
     </article>
   </section>
+
+  <section id="view-handbook" class="dash-section">
+    <h2>Company Handbook</h2>
+    <p id="handbook-message" role="status" aria-live="polite" class="muted">Loading handbook…</p>
+    <article class="dash-card" id="handbook-reader" hidden>
+      <h3 id="handbook-title">Official Company Handbook</h3>
+      <p id="handbook-version" class="muted"></p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <button type="button" id="handbook-view" class="secondary" style="width:auto">VIEW HANDBOOK</button>
+        <a id="handbook-download" hidden download style="align-self:center">Download PDF</a>
+      </div>
+      <iframe id="handbook-pdf" title="Official company handbook PDF" hidden style="width:100%;height:70vh;margin-top:16px;border:1px solid var(--line);border-radius:8px;background:white"></iframe>
+      <p id="handbook-ack-status" role="status" aria-live="polite"></p>
+      <div id="handbook-ack-form" hidden>
+        <label><input id="handbook-accept" type="checkbox" style="width:auto;margin-right:8px"> I have read and understood this version of the United Roads Freight Company Handbook and agree to follow its policies.</label>
+        <button id="handbook-ack" type="button" disabled>ACKNOWLEDGE HANDBOOK</button>
+      </div>
+    </article>
+    <article class="dash-card" id="handbook-report" hidden style="margin-top:16px">
+      <h3>Driver acknowledgment tracking</h3>
+      <p id="handbook-report-summary" class="muted" role="status"></p>
+      <button id="handbook-report-refresh" type="button" class="secondary" style="width:auto">REFRESH TRACKING</button>
+      <div id="handbook-report-list" style="margin-top:12px;overflow-x:auto"></div>
+    </article>
+    <article class="dash-card" id="handbook-publisher" hidden style="margin-top:16px">
+      <h3>Publish a new handbook version</h3>
+      <p class="muted">CEO / COO only. New versions require fresh acknowledgments. Previous versions and acknowledgments are retained. PDF maximum 700 KiB.</p>
+      <form id="handbook-publish-form">
+        <label for="handbook-new-version">Version number</label><input id="handbook-new-version" type="text" placeholder="1.2" maxlength="14" required>
+        <label for="handbook-new-date">Effective date</label><input id="handbook-new-date" type="date" required>
+        <label for="handbook-new-pdf">Approved PDF</label><input id="handbook-new-pdf" type="file" accept="application/pdf,.pdf" required>
+        <label><input id="handbook-publish-confirm" type="checkbox" required style="width:auto;margin-right:8px"> I confirm this is the approved handbook for release to URF members.</label>
+        <button type="submit" id="handbook-publish">PUBLISH HANDBOOK</button>
+        <p class="muted" role="status" id="handbook-publish-status"></p>
+      </form>
+    </article>
+  </section>
+
   <section id="view-profile" class="dash-section">
     <div class="eyebrow">Personal information</div><h2>My Driver Profile</h2>
     <div class="profile-grid">
@@ -2640,10 +2681,140 @@ const showValue = (id, value, fallback) => {
   const node = document.getElementById(id);
   if (node) node.textContent = value == null || String(value).trim() === "" ? fallback : String(value);
 };
+
+const companyHandbook = httpsCallable(functions,"companyHandbook");
+const hb = id=>document.getElementById("handbook-"+id);
+let hbCurrent=null, hbUrl=null, hbEpoch=0, hbOpened=false, hbLoadSequence=0;
+const hbSession=()=>({epoch:hbEpoch,uid:auth.currentUser?.uid});
+const hbLive=s=>Boolean(s.uid&&s.epoch===hbEpoch&&auth.currentUser?.uid===s.uid);
+function clearHandbookPDF(){
+  hb("pdf").hidden=true;hb("pdf").removeAttribute("src");
+  hb("download").hidden=true;hb("download").removeAttribute("href");
+  if(hbUrl)URL.revokeObjectURL(hbUrl);
+  hbUrl=null;hbOpened=false;
+  hb("accept").checked=false;hb("ack").disabled=true;
+}
+function resetHandbook(){
+  hbEpoch++;hbCurrent=null;clearHandbookPDF();
+  ["reader","publisher","report","ack-form"].forEach(id=>hb(id).hidden=true);
+  hb("report-list").replaceChildren();hb("report-summary").textContent="";
+  hb("publish-form").reset();hb("publish-status").textContent="";
+  hb("publish").disabled=false;hb("view").disabled=false;
+  hb("message").textContent="Loading handbook…";
+  hb("nav").hidden=true;hb("notice").hidden=true;
+}
+function handbookError(error){
+  return error?.message || "Unable to access the handbook. Please retry.";
+}
+function showHandbookAck(stamp){
+  const acknowledged=Boolean(stamp);
+  hb("ack-status").textContent=acknowledged?"Acknowledged on "+new Date(stamp).toLocaleString():"Acknowledgment required. Open the handbook before confirming.";
+  hb("ack-form").hidden=acknowledged;
+  hb("notice").hidden=acknowledged;
+  hb("ack").disabled=!(hbOpened&&hb("accept").checked);
+}
+async function loadHandbook(){
+  const session=hbSession();if(!session.uid)return;
+  const sequence=++hbLoadSequence;
+  clearHandbookPDF();hbCurrent=null;hb("reader").hidden=true;
+  hb("report").hidden=true;hb("publisher").hidden=true;
+  hb("message").textContent="Loading handbook…";
+  try{
+    const {data}=await companyHandbook({operation:"status"});
+    if(!hbLive(session)||sequence!==hbLoadSequence)return;
+    hb("nav").hidden=false;
+    hb("publisher").hidden=!data.canPublish;
+    hbCurrent=data.current;
+    if(!hbCurrent){hb("message").textContent="No handbook has been published yet.";hb("notice").hidden=true;return;}
+    hb("message").textContent="";
+    hb("reader").hidden=false;
+    hb("version").textContent="Version "+hbCurrent.version+" · Effective "+hbCurrent.effectiveDate;
+    showHandbookAck(data.acknowledgedAt);
+    hb("report").hidden=!data.canReport;
+    if(data.canReport && hb("reader").closest(".dash-section").classList.contains("active")) await loadHandbookReport();
+  }catch(error){
+    if(!hbLive(session)||sequence!==hbLoadSequence)return;
+    hb("message").textContent=handbookError(error);
+    hb("notice").hidden=true;
+  }
+}
+hb("view").addEventListener("click",async()=>{
+  const session=hbSession(), current=hbCurrent;if(!current)return;
+  hb("view").disabled=true;hb("message").textContent="Opening the private PDF…";
+  try{
+    const {data}=await companyHandbook({operation:"download",version:current.version,digest:current.digest});
+    if(!hbLive(session)||hbCurrent!==current)return;
+    const bytes=Uint8Array.from(atob(data.pdfBase64),c=>c.charCodeAt(0));
+    clearHandbookPDF();
+    hbUrl=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+    hb("pdf").src=hbUrl;hb("pdf").hidden=false;
+    hb("download").href=hbUrl;hb("download").download="URF_Company_Handbook_V"+current.version+".pdf";hb("download").hidden=false;
+    hbOpened=true;
+    hb("message").textContent="If your browser cannot display the PDF, use Download PDF.";
+  }catch(error){if(hbLive(session))hb("message").textContent=handbookError(error);}
+  finally{if(hbLive(session))hb("view").disabled=false;}
+});
+hb("accept").addEventListener("change",()=>hb("ack").disabled=!(hbOpened&&hb("accept").checked));
+hb("ack").addEventListener("click",async()=>{
+  const session=hbSession(), current=hbCurrent;
+  if(!current||!hbOpened||!hb("accept").checked)return;
+  hb("ack").disabled=true;
+  try{
+    const {data}=await companyHandbook({operation:"acknowledge",version:current.version,digest:current.digest,accepted:true});
+    if(!hbLive(session)||hbCurrent!==current)return;
+    showHandbookAck(data.acknowledgedAt);
+    hb("message").textContent="Acknowledgment saved.";
+    if(!hb("report").hidden)await loadHandbookReport();
+  }catch(error){
+    if(hbLive(session)){hb("message").textContent=handbookError(error);hb("ack").disabled=false;}
+  }
+});
+async function loadHandbookReport(){
+  const session=hbSession(), current=hbCurrent;if(!current)return;
+  hb("report-summary").textContent="Loading acknowledgment tracking…";
+  hb("report-list").replaceChildren();
+  try{
+    const {data}=await companyHandbook({operation:"report"});
+    if(!hbLive(session)||hbCurrent!==current)return;
+    if(data.version!==current.version){hb("report-summary").textContent="Version changed. Reopen the Company Handbook tab.";return;}
+    const rows=data.members, accepted=rows.filter(r=>r.acknowledgedAt).length;
+    hb("report-summary").textContent=accepted+" of "+rows.length+" members acknowledged Version "+data.version+".";
+    const table=document.createElement("table");table.style.cssText="width:100%;text-align:left;border-collapse:collapse";
+    const header=table.createTHead().insertRow();
+    ["Member","Driver ID","Status","Acknowledged"].forEach(label=>{const th=document.createElement("th");th.textContent=label;th.style.padding="8px";header.append(th);});
+    const body=table.createTBody();
+    rows.forEach(r=>{const tr=body.insertRow();[r.name,r.driverId||"—",r.acknowledgedAt?"Acknowledged":"Required",r.acknowledgedAt?new Date(r.acknowledgedAt).toLocaleString():"—"].forEach(value=>{const td=tr.insertCell();td.textContent=value;td.style.cssText="padding:8px;border-top:1px solid var(--line)";});});
+    hb("report-list").append(table);
+  }catch(error){if(hbLive(session))hb("report-summary").textContent=handbookError(error);}
+}
+hb("report-refresh").addEventListener("click",loadHandbookReport);
+hb("publish-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const session=hbSession(), file=hb("new-pdf").files[0];
+  if(!file||file.size>700*1024){hb("publish-status").textContent="Choose a PDF under 700 KiB.";return;}
+  if(!hb("publish-confirm").checked)return;
+  hb("publish").disabled=true;hb("publish-status").textContent="Publishing privately…";
+  try{
+    const version=hb("new-version").value.trim(),effectiveDate=hb("new-date").value;
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    let binary="";for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    if(!hbLive(session))return;
+    await companyHandbook({operation:"publish",version,effectiveDate,pdfBase64:btoa(binary)});
+    if(!hbLive(session))return;
+    hb("publish-form").reset();
+    hb("publish-status").textContent="Version "+version+" published successfully.";
+    await loadHandbook();
+  }catch(error){if(hbLive(session))hb("publish-status").textContent=handbookError(error);}
+  finally{if(hbLive(session))hb("publish").disabled=false;}
+});
+hb("notice").addEventListener("click",()=>hb("nav").click());
+
+
 document.querySelectorAll(".dashboard-nav [data-view]").forEach(button => {
   button.addEventListener("click", () => {
     const target = button.dataset.view;
     if(target==="applications") loadApplications();
+    if(target==="handbook") loadHandbook();
     document.querySelectorAll(".dashboard-nav [data-view]").forEach(item => item.classList.toggle("active", item === button));
     document.querySelectorAll(".dash-section").forEach(section => section.classList.toggle("active", section.id === "view-" + target));
   });
@@ -2876,6 +3047,7 @@ async function loadMyTruckyStats(uid) {
 
 onAuthStateChanged(auth, async (user) => {
   stopApplicationNotifications();
+  resetHandbook();
   document.getElementById("applications-nav").style.display="none";
   if(registrationInProgress) return;
   const version=++authViewVersion;
@@ -2934,6 +3106,8 @@ onAuthStateChanged(auth, async (user) => {
     applicantStatusView.style.display="none";
     document.body.classList.add("authenticated");
     loginView.classList.add("hide");signedView.classList.add("show");
+    hb("nav").hidden=false;
+    void loadHandbook();
     showValue("profile-email",user.email,"Not available");
     await setupTraining(user);
     await loadMyLeaveRequests();
