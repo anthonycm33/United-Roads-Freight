@@ -330,6 +330,9 @@ exports.deleteDriverAccount = onCall({
   if (!driverDocs.length) {
     throw new HttpsError("not-found", "No driver record is linked to that account.");
   }
+  if (driverDocs.some(doc => doc.get("authUid") !== uid)) {
+    throw new HttpsError("failed-precondition", "This driver record is not linked to a verified Firebase Auth UID. Link the correct account before deleting it; no records were deleted.");
+  }
   const targetDriverIds = new Set(driverDocs.map(doc => doc.id));
   const targetEmail = driverDocs.map(doc => String(doc.get("email") || "").toLowerCase()).find(Boolean) || "";
   const targetLeadership = await db.collection("leadership").doc(uid).get();
