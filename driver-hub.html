@@ -2083,20 +2083,22 @@ async function loadDriverManagement() {
         edit.appendChild(actions);
         edit.addEventListener("submit", async event => {
           event.preventDefault(); save.disabled = true; save.textContent = "SAVING…"; message.textContent = "";
-          const values = Object.fromEntries(new FormData(edit).entries());
-          const updates = {
-            truck: values.truck.trim(), status: values.status,
-            managementUpdatedAt: new Date().toISOString(),
-            managementUpdatedBy: currentUser.uid
-          };
-          if (canManageCompanyWide) {
-            updates.driverId = values.driverId.trim();
-            updates.joinDate = values.joinDate.trim();
-            updates.rank = values.rank.trim();
-            updates.department = values.department.trim();
-            updates.departmentRole = values.departmentRole.trim();
-          }
           try {
+            const values = Object.fromEntries(new FormData(edit).entries());
+            const updates = {
+              truck: values.truck.trim(), status: values.status,
+              managementUpdatedAt: new Date().toISOString(),
+              managementUpdatedBy: currentUser.uid
+            };
+            if (canManageCompanyWide) {
+              updates.driverId = values.driverId.trim();
+              updates.joinDate = values.joinDate.trim();
+              updates.rank = values.rank.trim();
+              updates.department = values.department.trim();
+              // Disabled department-role selects are omitted from FormData.
+              // Read the select directly so unassigned drivers can be saved.
+              updates.departmentRole = (edit.elements.departmentRole?.value || "").trim();
+            }
             await updateDoc(item.ref, updates);
             item.data = { ...item.data, ...updates };
             message.textContent = "Driver record saved.";
