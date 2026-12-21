@@ -285,7 +285,7 @@ body.authenticated .panel{width:100%;padding:26px}
     </div>
     <div id="trainer-management-panel" class="dash-card" style="display:none;margin-top:20px">
       <h3>Trainer Management · HR / Executive</h3>
-      <p class="muted">Search for an existing approved Driver Hub member and grant Trainer access. They will be assigned to the Training department and appear in the trainer selection list.</p>
+      <p class="muted">Search for an existing approved Driver Hub member and grant Trainer access. They will be assigned to the Training department and appear in the trainer selection list. Directors of Operations and Operations Managers are automatically eligible to train and keep their current roles.</p>
       <form id="trainer-management-form">
         <label for="trainer-management-search">Search by name, email, or Driver ID</label>
         <input id="trainer-management-search" type="search" maxlength="80" required placeholder="Enter a name, email, or driver ID">
@@ -2434,6 +2434,7 @@ async function setupTraining(user) {
     }
     trainingIsHR=["hr","chro","director_operations","operations_manager"].includes(role);
     if(trainingIsExecutive||trainingIsHR) document.getElementById("trainer-management-panel").style.display="block";
+    const operationsTrainerRoles=["director_operations","operations_manager"];
     trainingIsTrainer=role==="trainer"&&currentLeadership?.department==="Training";
     const isDepartmentManager=role==="department_manager"&&!!currentLeadership?.department;
     if(trainingIsExecutive||trainingIsHR||isDepartmentManager){
@@ -2458,6 +2459,25 @@ async function setupTraining(user) {
       const trainerSelect=document.getElementById("training-trainer-select");
       const trainerSnap=await getDocs(query(collection(db,"leadership"),where("role","==","trainer"),where("department","==","Training")));
       trainingDirectory=trainerSnap.docs.map(d=>{const data=d.data();return {uid:d.id,name:data.displayName||data.name||data.trainerName||data.username||("Trainer ("+d.id.slice(0,6)+")")};});
+      // Operations leadership is automatically eligible to train without changing roles.
+      try {
+        const operationsSnap=await getDocs(query(collection(db,"leadership"),where("role","in",operationsTrainerRoles)));
+        operationsSnap.docs.forEach(d=>{
+          const data=d.data();
+          const name=data.displayName||data.name||data.username||("Operations leader ("+d.id.slice(0,6)+")");
+          if(!trainingDirectory.some(person=>person.uid===d.id)){
+            trainingDirectory.push({uid:d.id,name:name+" ("+leadershipRoleLabels[data.role]+")"});
+          }
+        });
+      } catch(error) {
+        // Preserve the existing trainer directory if the updated Firestore rules have not been deployed yet.
+        console.error("Operations trainer directory unavailable:",error);
+        document.getElementById("training-create-status").textContent="Other operations trainers may be unavailable until the trainer-directory permissions are updated.";
+      }
+      if(operationsTrainerRoles.includes(role)&&!trainingDirectory.some(person=>person.uid===user.uid)){
+        const name=currentLeadership?.displayName||currentLeadership?.name||user.displayName||user.email||"Operations leader";
+        trainingDirectory.push({uid:user.uid,name:name+" ("+leadershipRoleLabels[role]+")"});
+      }
       // CEO / COO can be selected as instructors without replacing their executive role.
       if(trainingIsExecutive&&!trainingDirectory.some(person=>person.uid===user.uid)){
         const executiveName=currentLeadership?.name||currentLeadership?.displayName||user.displayName||user.email||"Executive";
@@ -2466,7 +2486,7 @@ async function setupTraining(user) {
       }
       trainingDirectory.sort((a,b)=>a.name.localeCompare(b.name));
       trainingDirectory.forEach(person=>{const option=document.createElement("option");option.value=person.uid;option.textContent=person.name;option.dataset.name=person.name;trainerSelect.appendChild(option);});
-      if(!trainingDirectory.length){const option=document.createElement("option");option.disabled=true;option.textContent="No Training department trainers found";trainerSelect.appendChild(option);}
+      if(!trainingDirectory.length){const option=document.createElement("option");option.disabled=true;option.textContent="No eligible trainers found";trainerSelect.appendChild(option);}
       const drivers=await getDocs(collection(db,"drivers"));
       const select=document.getElementById("training-driver");
       drivers.forEach(d=>{const data=d.data();const option=document.createElement("option");option.value=data.authUid||"";option.textContent=(data.name||data.displayName||"Unnamed Driver")+" · "+(data.authUid||d.id);option.dataset.name=data.name||data.displayName||"Driver";if(option.value)select.appendChild(option);});
@@ -2515,7 +2535,7 @@ document.getElementById("trainer-management-form").addEventListener("submit", as
   try {
     const data=await leadershipCall({operation:"findTrainerCandidates",term});
     results.replaceChildren();
-    if(!data.drivers?.length){results.innerHTML='<div class="empty-state">No eligible approved drivers found. Members who already hold another leadership role are excluded.</div>';return;}
+    if(!data.drivers?.length){results.innerHTML='<div class="empty-state">No eligible approved drivers found. Members who already hold another leadership role are excluded from appointment. Operations Managers and Directors of Operations are already eligible trainers.</div>';return;}
     data.drivers.forEach(driver=>{
       const card=leadershipCard(driver.name||"URF Driver",[
         "Email: "+(driver.email||"Not recorded"),
