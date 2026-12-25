@@ -51,6 +51,15 @@ body.authenticated .panel{width:100%;padding:26px}
 @media(max-width:800px){.dashboard-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-nav-panel{width:100%;min-width:100%;max-width:100%}}
 @media(max-width:450px){.dashboard-nav{grid-template-columns:1fr}.dashboard-nav-panel{position:relative;top:auto;left:auto;right:auto;margin-top:6px;box-shadow:none}}
 @media(prefers-reduced-motion:reduce){.dashboard-nav-trigger::after{transition:none}}
+/* Preserve the modern Driver Hub's sidebar layout: categories expand in place. */
+.urf-hub .dashboard-nav .dashboard-nav-group{width:100%;min-width:0}
+.urf-hub .dashboard-nav .dashboard-nav-trigger{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:11px 10px;gap:7px}
+.urf-hub .dashboard-nav .dashboard-nav-trigger[aria-expanded="true"]{background:#203c61;color:#e1efff;border-color:#355e8e}
+.urf-hub .dashboard-nav .dashboard-nav-panel{position:static;min-width:0;width:100%;max-width:none;margin:4px 0 8px;padding:3px;border-radius:7px;box-shadow:none}
+.urf-hub .dashboard-nav .dashboard-nav-panel button[data-view]{text-align:left;padding:9px 10px;min-height:38px;font-size:12px}
+@media(max-width:800px){.urf-hub .dashboard-nav{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+@media(max-width:450px){.urf-hub .dashboard-nav{grid-template-columns:1fr}}
+
 .dash-section{display:none}.dash-section.active{display:block}
 .dash-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}
 .dash-card{background:#0b1a2b;border:1px solid var(--line);border-radius:10px;padding:17px;min-width:0}
@@ -751,7 +760,7 @@ body.authenticated .panel{width:100%;padding:26px}
 </main>
 <footer class="foot">United Roads Freight · United in Strength. Driven by Reliability. Delivered with Excellence.</footer>
 <script type="module">
-import { createFleetHub } from "./fleet-ui.js";
+import { createFleetHub } from "./fleet-ui.js?v=2";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
 

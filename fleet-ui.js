@@ -85,10 +85,12 @@ export function createFleetHub({ auth, manageLeadership }) {
       if (a.missingMember) operator.append(node("small", "Member no longer linked", "fleet-alert"));
       row.append(unit, model, state, operator, node("td", a.notes || "—"));
       if (canManage) {
-        const cell = node("td"), button = node("button", a.needsLink ? "Link member" : "Manage", "secondary");
+        const assigning = a.status === "Available";
+        const action = a.needsLink ? "Link member" : assigning ? "Assign" : "Manage";
+        const cell = node("td"), button = node("button", action, assigning ? "" : "secondary");
         button.type = "button"; button.disabled = busy;
-        button.setAttribute("aria-label", "Manage " + a.type + " " + a.number);
-        button.addEventListener("click", () => openEditor(a.id)); cell.append(button); row.append(cell);
+        button.setAttribute("aria-label", action + " " + a.type + " " + a.number);
+        button.addEventListener("click", () => openEditor(a.id, assigning)); cell.append(button); row.append(cell);
       }
       body.append(row);
     }
@@ -136,21 +138,21 @@ export function createFleetHub({ auth, manageLeadership }) {
     $("fleet-driver-field").hidden = !assigned;
     $("fleet-edit-driver").required = assigned;
     $("fleet-edit-driver").disabled = !assigned;
-    text("fleet-edit-hint", assigned ? "Select the actual Driver Hub account for this equipment." : editing?.status === "Assigned" ? "Saving this status releases the current operator's assignment." : "No driver is linked to this status.");
+    text("fleet-edit-hint", assigned ? "Select the actual Driver Hub account for this equipment." : editing?.status === "Assigned" ? "Saving this status releases the current operator's assignment." : "Choose Assigned to select a driver, or choose another equipment status.");
   }
-  function openEditor(id) {
+  function openEditor(id, assignImmediately = false) {
     if (!isLeader() || !canManage || busy) return;
     closeForms(); editing = assets.find(item => item.id === id);
     if (!editing) return;
-    text("fleet-edit-title", "Manage " + editing.type + " " + editing.number);
+    text("fleet-edit-title", (assignImmediately ? "Assign " : "Manage ") + editing.type + " " + editing.number);
     text("fleet-edit-current", "Current: " + stateLabel({ status: editing.status, operator: editing.operator, driverNumber: editing.driverNumber }));
-    $("fleet-edit-status").value = editing.status;
+    $("fleet-edit-status").value = assignImmediately ? "Assigned" : editing.status;
     const select = $("fleet-edit-driver"); select.replaceChildren(new Option("Select a member", ""));
     for (const d of drivers) select.append(new Option([d.name, d.driverNumber ? "Driver " + d.driverNumber : "", d.status].filter(Boolean).join(" · "), d.docId));
     select.value = editing.assignedDriverDocId || "";
     if (select.selectedIndex < 0) select.value = "";
     $("fleet-edit-notes").value = editing.notes || "";
-    updateDriverField(); $("fleet-editor").hidden = false; $("fleet-editor").scrollIntoView({ block: "nearest" }); $("fleet-edit-status").focus();
+    updateDriverField(); $("fleet-editor").hidden = false; $("fleet-editor").scrollIntoView({ block: "nearest" }); ($("fleet-edit-status").value === "Assigned" ? $("fleet-edit-driver") : $("fleet-edit-status")).focus();
   }
   async function save(payload) {
     if (!isLeader() || !canManage || busy) return;
