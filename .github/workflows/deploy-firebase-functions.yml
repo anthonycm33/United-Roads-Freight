@@ -41,8 +41,18 @@ jobs:
         working-directory: functions
         run: npm install
 
+      - name: Test fleet management
+        run: node --test functions/fleet.test.js
+
+      # The deployment account only manages the leadership callable; the HR
+      # notification function and its Secret Manager binding are not needed.
+      # Change the entry point only in this CI checkout, never in the repository.
+      - name: Select leadership-only deployment entry point
+        working-directory: functions
+        run: npm pkg set main=leadership.js
+
       - name: Deploy leadership management function
-        run: firebase deploy --only functions:manageLeadership --project united-roads-freight --non-interactive --force
+        run: firebase deploy --only functions:manageLeadership --project united-roads-freight --non-interactive
 
       - name: Allow browser access to callable endpoint
         run: gcloud run services add-iam-policy-binding manageleadership --region us-central1 --member=allUsers --role=roles/run.invoker --project united-roads-freight
