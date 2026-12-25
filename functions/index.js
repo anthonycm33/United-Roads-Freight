@@ -5,6 +5,7 @@ const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
 const logger = require("firebase-functions/logger");
+const { FLEET_OPERATIONS, handleFleetOperation } = require("./fleet");
 
 initializeApp();
 const db = getFirestore();
@@ -81,6 +82,7 @@ exports.manageLeadership = onCall({
   try {
   const data = request.data || {};
   const operation = data.operation;
+  if (FLEET_OPERATIONS.has(operation)) return await handleFleetOperation(request, { db, FieldValue, HttpsError });
   if (operation === "findTrainerCandidates") {
     const actor = await requireHROrExecutive(request);
     const term = cleanString(data.term, "Search term", 80).toLowerCase();

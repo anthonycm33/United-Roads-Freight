@@ -88,6 +88,29 @@ body.authenticated .panel{width:100%;padding:26px}
 .application-alert p{margin:5px 0 0;color:#c0d8ef;font-size:13px}
 .application-alert-actions{display:flex;flex-wrap:wrap;gap:8px}
 .application-alert-actions button{width:auto;margin:0;padding:9px 12px;font-size:12px}
+/* Fleet Management uses the existing Driver Hub color palette. */
+#view-fleet .fleet-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin:16px 0}
+#view-fleet .fleet-metric{padding:15px;background:#0b1a2b;border:1px solid #34516f;border-radius:10px}
+#view-fleet .fleet-metric strong{display:block;font-size:1.65rem;color:#fff;margin-top:5px}
+#view-fleet .fleet-toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:12px 0}
+#view-fleet .fleet-toolbar>div{flex:1;min-width:150px}
+#view-fleet .fleet-toolbar button,#view-fleet .fleet-actions button,#view-fleet td button{width:auto;margin:0}
+#view-fleet .fleet-table-wrap{overflow-x:auto}
+#view-fleet table{width:100%;border-collapse:collapse;text-align:left;font-size:.92rem}
+#view-fleet th,#view-fleet td{padding:11px 9px;border-bottom:1px solid #34516f;vertical-align:top}
+#view-fleet th{color:#9cb9d9;font-size:.8rem;white-space:nowrap}
+#view-fleet td small{display:block;color:#9cb9d9;margin-top:4px}
+#view-fleet .fleet-state{font-weight:700;white-space:nowrap}
+#view-fleet .fleet-state[data-status="Assigned"]{color:#8dd3ff}
+#view-fleet .fleet-state[data-status="Available"]{color:#84d9a9}
+#view-fleet .fleet-state[data-status="Maintenance"],#view-fleet .fleet-state[data-status="Testing"]{color:#ffd28a}
+#view-fleet .fleet-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+#view-fleet .fleet-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+#view-fleet .fleet-panel{margin:14px 0}
+#view-fleet [hidden]{display:none!important}
+#view-fleet .fleet-history-entry{padding:12px 0;border-bottom:1px solid #34516f;overflow-wrap:anywhere}
+#view-fleet .fleet-history-entry p{margin:5px 0}
+#view-fleet .fleet-alert{color:#ffd28a}
 </style>
 <link rel="stylesheet" href="urf-modern.css?v=1">
 </head>
@@ -168,6 +191,7 @@ body.authenticated .panel{width:100%;padding:26px}
     <button type="button" data-view="announcements">Announcements</button>
     <button type="button" data-view="applications" id="applications-nav" style="display:none">Applications <span id="applications-pending-count" class="applications-count" hidden></span></button>
     <button type="button" data-view="drivers" id="drivers-nav" style="display:none">Driver / Department Management</button>
+    <button type="button" data-view="fleet" id="fleet-nav" style="display:none">Fleet Management</button>
     <button type="button" data-view="leadership" id="leadership-nav" style="display:none">Executive Administration</button>
     <button type="button" data-view="staff-resources" id="staff-resources-nav" style="display:none">Staff Resources</button>
   </nav>
@@ -191,7 +215,7 @@ body.authenticated .panel{width:100%;padding:26px}
     </div>
     <div class="overview-lower-grid">
       <article class="dash-card overview-announcement" id="overview-latest-announcement"><div class="overview-card-heading"><div><h3>Latest announcement</h3></div></div><div id="overview-announcement-content"><p class="muted">Loading the latest company announcement…</p></div><button type="button" class="secondary" id="overview-announcements-link">VIEW ALL ANNOUNCEMENTS</button></article>
-      <article class="dash-card overview-actions"><h3>Quick actions</h3><button type="button" class="secondary" id="overview-leave-link">REQUEST TIME OFF</button><button type="button" class="secondary" id="overview-promotion-link">REQUEST A PROMOTION</button><div class="overview-driver-details"><strong>YOUR COMPANY DETAILS</strong><p id="overview-department">Department: Not assigned</p><p id="overview-truck">Assigned truck: Not recorded</p><p id="overview-driver-id">Driver ID: Not assigned</p></div></article>
+      <article class="dash-card overview-actions"><h3>Quick actions</h3><button type="button" class="secondary" id="overview-leave-link">REQUEST TIME OFF</button><button type="button" class="secondary" id="overview-promotion-link">REQUEST A PROMOTION</button><div class="overview-driver-details"><strong>YOUR COMPANY DETAILS</strong><p id="overview-department">Department: Not assigned</p><p id="overview-truck">Truck description: Not recorded</p><p id="overview-fleet-equipment" aria-live="polite">Fleet assignments: Checking…</p><p id="overview-driver-id">Driver ID: Not assigned</p></div></article>
     </div>
     <article class="trucky-reminder" id="trucky-account-reminder" role="note" aria-label="Trucky account reminder">
       <div class="trucky-reminder-icon" aria-hidden="true">🔔</div>
@@ -226,7 +250,9 @@ body.authenticated .panel{width:100%;padding:26px}
       <div class="profile-field"><small>Department role · HR managed</small><strong id="profile-department-role">Not assigned</strong></div>
       <div class="profile-field"><small>Driver ID</small><strong id="profile-id">Not assigned</strong></div>
       <div class="profile-field"><small>Driver status</small><strong id="profile-status">Not available</strong></div>
-      <div class="profile-field"><small>Assigned truck · HR managed</small><strong id="profile-truck">Not recorded</strong></div>
+      <div class="profile-field"><small>Truck description · HR managed</small><strong id="profile-truck">Not recorded</strong></div>
+      <div class="profile-field"><small>Assigned fleet trucks</small><strong id="fleet-my-trucks">Checking…</strong></div>
+      <div class="profile-field"><small>Assigned fleet trailers</small><strong id="fleet-my-trailers">Checking…</strong></div>
       <div class="profile-field"><small>Account email</small><strong id="profile-email">—</strong></div>
     </div>
     <article class="training-record" id="trucky-link-card" style="margin-top:16px">
@@ -392,6 +418,51 @@ body.authenticated .panel{width:100%;padding:26px}
 <button id="announcement-save" type="submit">PUBLISH ANNOUNCEMENT</button><button id="announcement-cancel" class="secondary" type="button" style="display:none">CANCEL EDIT</button></form>
 <p id="announcement-form-status" class="status" role="status"></p></div>
 <div id="announcement-feed" class="training-records"><div class="empty-state">Loading company announcements…</div></div></section>
+    <section id="view-fleet" class="dash-section">
+      <h2>Fleet Management</h2>
+      <p class="muted">Track equipment by unit number, current operator and service status.</p>
+      <p id="fleet-access" class="muted"></p>
+      <div class="fleet-grid" id="fleet-summary" aria-label="Fleet totals"></div>
+      <div class="dash-card fleet-panel">
+        <div class="fleet-toolbar">
+          <div><label for="fleet-search">Search fleet</label><input id="fleet-search" type="search" placeholder="Unit number, operator or model"></div>
+          <div><label for="fleet-type-filter">Equipment</label><select id="fleet-type-filter"><option value="">All equipment</option><option>Truck</option><option>Trailer</option></select></div>
+          <div><label for="fleet-status-filter">Status</label><select id="fleet-status-filter"><option value="">All statuses</option><option>Assigned</option><option>Available</option><option>Reserved</option><option>Maintenance</option><option>Testing</option><option>Retired</option></select></div>
+          <button id="fleet-refresh" class="secondary" type="button">Refresh</button>
+          <button id="fleet-add-open" type="button" hidden>Add unit</button>
+        </div>
+        <p id="fleet-status-message" class="status" role="status" aria-live="polite"></p>
+        <div class="fleet-table-wrap"><table aria-label="Fleet inventory"><thead><tr><th>Unit</th><th>Equipment</th><th>Status</th><th>Assigned operator</th><th>Notes</th><th id="fleet-action-heading" hidden>Action</th></tr></thead><tbody id="fleet-inventory"></tbody></table></div>
+      </div>
+      <div id="fleet-editor" class="dash-card fleet-panel" hidden>
+        <h3 id="fleet-edit-title">Manage unit</h3>
+        <p id="fleet-edit-current" class="muted"></p>
+        <form id="fleet-edit-form">
+          <div class="fleet-form-grid">
+            <div><label for="fleet-edit-status">Status</label><select id="fleet-edit-status"><option>Assigned</option><option>Available</option><option>Reserved</option><option>Maintenance</option><option>Testing</option><option>Retired</option></select></div>
+            <div id="fleet-driver-field"><label for="fleet-edit-driver">Assign to Driver Hub member</label><select id="fleet-edit-driver"></select></div>
+          </div>
+          <p id="fleet-edit-hint" class="muted"></p>
+          <label for="fleet-edit-notes">Notes</label><textarea id="fleet-edit-notes" maxlength="500" rows="3" placeholder="Equipment condition, replacement or assignment details"></textarea>
+          <div class="fleet-actions"><button id="fleet-edit-save" type="submit">Save changes</button><button id="fleet-edit-cancel" type="button" class="secondary">Cancel</button></div>
+        </form>
+      </div>
+      <div id="fleet-add-panel" class="dash-card fleet-panel" hidden>
+        <h3>Add equipment</h3>
+        <form id="fleet-add-form">
+          <div class="fleet-form-grid">
+            <div><label for="fleet-add-type">Equipment type</label><select id="fleet-add-type"><option>Truck</option><option>Trailer</option></select></div>
+            <div><label for="fleet-add-number">Unit number</label><input id="fleet-add-number" inputmode="numeric" pattern="[0-9]{2,10}" maxlength="10" required></div>
+            <div><label for="fleet-add-group">Fleet group</label><select id="fleet-add-group"><option>Company</option><option>Recruitment</option><option>Training</option><option>Other</option></select></div>
+            <div><label for="fleet-add-status">Initial status</label><select id="fleet-add-status"><option>Available</option><option>Reserved</option><option>Maintenance</option><option>Testing</option></select></div>
+          </div>
+          <label for="fleet-add-model">Model or equipment description</label><input id="fleet-add-model" maxlength="120" required>
+          <label for="fleet-add-notes">Notes</label><textarea id="fleet-add-notes" maxlength="500" rows="3"></textarea>
+          <div class="fleet-actions"><button id="fleet-add-save" type="submit">Add equipment</button><button id="fleet-add-cancel" class="secondary" type="button">Cancel</button></div>
+        </form>
+      </div>
+      <div class="dash-card fleet-panel"><h3>Recent assignment and status history</h3><p class="muted">The latest 50 saved changes, including who made each change.</p><div id="fleet-history"></div></div>
+    </section>
     <section id="view-drivers" class="dash-section">
     <div class="eyebrow" id="drivers-management-eyebrow">Management</div><h2 id="drivers-management-title">Driver Management</h2>
     <p class="muted" id="drivers-management-description">Manage driver records according to your assigned permissions.</p>
@@ -646,6 +717,7 @@ body.authenticated .panel{width:100%;padding:26px}
 </main>
 <footer class="foot">United Roads Freight · United in Strength. Driven by Reliability. Delivered with Excellence.</footer>
 <script type="module">
+import { createFleetHub } from "./fleet-ui.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
 
@@ -687,6 +759,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const functions = getFunctions(app, "us-central1");
 const manageLeadership = httpsCallable(functions, "manageLeadership");
+const fleetHub = createFleetHub({ auth, manageLeadership });
 const linkTruckySteamId = httpsCallable(functions, "linkTruckySteamId");
 const driverApplication = httpsCallable(functions, "driverApplication");
 
@@ -2421,6 +2494,7 @@ async function setupTraining(user) {
     const leadershipSnap=await getDoc(doc(db,"leadership",user.uid));
     currentLeadership=leadershipSnap.exists()?leadershipSnap.data():null;
     const role=currentLeadership?.role||"";
+    fleetHub.setLeadership(user, currentLeadership);
     startApplicationNotifications(user.uid,role);
     document.getElementById("staff-resources-nav").style.display=currentLeadership?"inline-block":"none";
     canManageCompanyEvents = ["admin","coo","cpro","public_relations","pr"].includes(role) ||
@@ -2665,6 +2739,7 @@ const showValue = (id, value, fallback) => {
 document.querySelectorAll(".dashboard-nav [data-view]").forEach(button => {
   button.addEventListener("click", () => {
     const target = button.dataset.view;
+    if(target==="fleet" && !fleetHub.open()) return;
     if(target==="applications") loadApplications();
     document.querySelectorAll(".dashboard-nav [data-view]").forEach(item => item.classList.toggle("active", item === button));
     document.querySelectorAll(".dash-section").forEach(section => section.classList.toggle("active", section.id === "view-" + target));
@@ -2897,6 +2972,7 @@ async function loadMyTruckyStats(uid) {
 }
 
 onAuthStateChanged(auth, async (user) => {
+  fleetHub.reset();
   stopApplicationNotifications();
   document.getElementById("applications-nav").style.display="none";
   if(registrationInProgress) return;
@@ -2957,6 +3033,7 @@ onAuthStateChanged(auth, async (user) => {
     document.body.classList.add("authenticated");
     loginView.classList.add("hide");signedView.classList.add("show");
     showValue("profile-email",user.email,"Not available");
+    fleetHub.loadMine(user.uid);
     await setupTraining(user);
     await loadMyLeaveRequests();
     await loadMyPromotionRequests();
@@ -2995,7 +3072,7 @@ onAuthStateChanged(auth, async (user) => {
     showValue("overview-rank", "Rank: " + (rank || "Not assigned"), "");
     showValue("overview-status", "Status: " + (statusValue || "Not available"), "");
     showValue("overview-department", "Department: " + (department || "Not assigned"), "");
-    showValue("overview-truck", "Assigned truck: " + (truck || "Not recorded"), "");
+    showValue("overview-truck", "Truck description: " + (truck || "Not recorded"), "");
     showValue("overview-driver-id", "Driver ID: " + (driverId || "Not assigned"), "");
     if (driver.trainingStatus || driver.trainingProgress) {
       showValue("overview-training", driver.trainingStatus || driver.trainingProgress, "Not assigned");
