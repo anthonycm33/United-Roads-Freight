@@ -49,11 +49,10 @@ export function createFleetHub({ auth, manageLeadership }) {
   }
   function renderSummary() {
     const counts = [
-      ["Trucks", assets.filter(a => a.type === "Truck").length],
-      ["Trailers", assets.filter(a => a.type === "Trailer").length],
-      ["Assigned", assets.filter(a => a.status === "Assigned").length],
-      ["Available", assets.filter(a => a.status === "Available").length],
-      ["Other statuses", assets.filter(a => !["Assigned", "Available"].includes(a.status)).length]
+      ["Total Trucks", assets.filter(a => a.type === "Truck").length],
+      ["Total Trailers", assets.filter(a => a.type === "Trailer").length],
+      ["Available Trucks", assets.filter(a => a.type === "Truck" && a.status === "Available").length],
+      ["Available Trailers", assets.filter(a => a.type === "Trailer" && a.status === "Available").length]
     ];
     $("fleet-summary").replaceChildren(...counts.map(([label, count]) => {
       const card = node("div", null, "fleet-metric");
