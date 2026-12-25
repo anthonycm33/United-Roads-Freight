@@ -34,9 +34,23 @@ body.authenticated main{grid-template-columns:1fr;align-items:start;margin:30px 
 body.authenticated .intro{display:none}
 body.authenticated .panel{width:100%;padding:26px}
 .dashboard-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap}
-.dashboard-nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}
-.dashboard-nav button{width:auto;margin:0;padding:10px 15px;background:#0b1a2b;border-color:#34516f}
-.dashboard-nav button.active{background:#1764b4;border-color:#3989e6}
+.dashboard-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin:20px 0;position:relative;z-index:5}
+.dashboard-nav [hidden]{display:none!important}
+.dashboard-nav-group{position:relative;min-width:0}
+.dashboard-nav .dashboard-nav-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;padding:12px 14px;text-align:left;background:#0b1a2b;border:1px solid #34516f;border-radius:8px;font-size:14px;color:var(--white)}
+.dashboard-nav-trigger>span:first-child{min-width:0;overflow-wrap:anywhere}
+.dashboard-nav-trigger::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-4px 2px 0 2px;flex:none;transition:transform .15s}
+.dashboard-nav-trigger[aria-expanded="true"]::after{transform:rotate(225deg);margin-top:3px}
+.dashboard-nav .dashboard-nav-trigger.active,.dashboard-nav-trigger[aria-expanded="true"]{background:#1764b4;border-color:#3989e6}
+.dashboard-nav-panel{position:absolute;z-index:10;top:calc(100% + 7px);left:0;min-width:100%;width:max-content;max-width:min(300px,calc(100vw - 48px));padding:6px;background:#101e30;border:1px solid #34516f;border-radius:10px;box-shadow:0 16px 30px rgba(0,0,0,.4)}
+.dashboard-nav-group:last-child .dashboard-nav-panel{left:auto;right:0}
+.dashboard-nav-panel button[data-view]{display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;margin:0;padding:11px 12px;font-size:13px;line-height:1.4;background:transparent;border:1px solid transparent;border-radius:6px;color:var(--white)}
+.dashboard-nav-panel button[data-view]:hover,.dashboard-nav-panel button[data-view]:focus-visible{background:#1b3655;border-color:#34516f}
+.dashboard-nav-panel button[data-view].active{background:#1764b4;border-color:#3989e6}
+.dashboard-nav button:focus-visible{outline:2px solid #8fc4ff;outline-offset:2px}
+@media(max-width:800px){.dashboard-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-nav-panel{width:100%;min-width:100%;max-width:100%}}
+@media(max-width:450px){.dashboard-nav{grid-template-columns:1fr}.dashboard-nav-panel{position:relative;top:auto;left:auto;right:auto;margin-top:6px;box-shadow:none}}
+@media(prefers-reduced-motion:reduce){.dashboard-nav-trigger::after{transition:none}}
 .dash-section{display:none}.dash-section.active{display:block}
 .dash-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}
 .dash-card{background:#0b1a2b;border:1px solid var(--line);border-radius:10px;padding:17px;min-width:0}
@@ -183,17 +197,37 @@ body.authenticated .panel{width:100%;padding:26px}
     <button id="signout" class="secondary" type="button" style="width:auto;margin-top:0">SIGN OUT</button>
   </div>
   <nav class="dashboard-nav" aria-label="Driver Hub sections">
-    <button type="button" class="active" data-view="overview">Overview</button>
-    <button type="button" data-view="profile">My Profile</button>
-    <button type="button" data-view="training">Training</button>
-    <button type="button" data-view="convoys">Convoys & Events</button>
-    <button type="button" data-view="requests">Requests</button>
-    <button type="button" data-view="announcements">Announcements</button>
-    <button type="button" data-view="applications" id="applications-nav" style="display:none">Applications <span id="applications-pending-count" class="applications-count" hidden></span></button>
-    <button type="button" data-view="drivers" id="drivers-nav" style="display:none">Driver / Department Management</button>
-    <button type="button" data-view="fleet" id="fleet-nav" style="display:none">Fleet Management</button>
-    <button type="button" data-view="leadership" id="leadership-nav" style="display:none">Executive Administration</button>
-    <button type="button" data-view="staff-resources" id="staff-resources-nav" style="display:none">Staff Resources</button>
+    <div class="dashboard-nav-group" data-category="driver">
+      <button class="dashboard-nav-trigger active" type="button" aria-expanded="false" aria-controls="hub-menu-driver"><span>Driver Center</span></button>
+      <div id="hub-menu-driver" class="dashboard-nav-panel" hidden>
+        <button type="button" class="active" aria-current="page" data-view="overview">Overview</button>
+        <button type="button" data-view="profile">My Profile</button>
+        <button type="button" data-view="training">Training</button>
+        <button type="button" data-view="requests">Requests</button>
+      </div>
+    </div>
+    <div class="dashboard-nav-group" data-category="operations">
+      <button class="dashboard-nav-trigger" type="button" aria-expanded="false" aria-controls="hub-menu-operations"><span>Operations</span></button>
+      <div id="hub-menu-operations" class="dashboard-nav-panel" hidden>
+        <button type="button" data-view="convoys">Convoys & Events</button>
+        <button type="button" data-view="fleet" id="fleet-nav" style="display:none">Fleet Management</button>
+      </div>
+    </div>
+    <div class="dashboard-nav-group" data-category="company">
+      <button class="dashboard-nav-trigger" type="button" aria-expanded="false" aria-controls="hub-menu-company"><span>Company</span></button>
+      <div id="hub-menu-company" class="dashboard-nav-panel" hidden>
+        <button type="button" data-view="announcements">Announcements</button>
+        <button type="button" data-view="staff-resources" id="staff-resources-nav" style="display:none">Staff Resources</button>
+      </div>
+    </div>
+    <div class="dashboard-nav-group" data-category="management" hidden>
+      <button class="dashboard-nav-trigger" type="button" aria-expanded="false" aria-controls="hub-menu-management"><span>Management</span> <span id="management-pending-count" class="applications-count" hidden></span></button>
+      <div id="hub-menu-management" class="dashboard-nav-panel" hidden>
+        <button type="button" data-view="applications" id="applications-nav" style="display:none">Applications <span id="applications-pending-count" class="applications-count" hidden></span></button>
+        <button type="button" data-view="drivers" id="drivers-nav" style="display:none">Driver / Department Management</button>
+        <button type="button" data-view="leadership" id="leadership-nav" style="display:none">Executive Administration</button>
+      </div>
+    </div>
   </nav>
   <aside id="application-alert" class="application-alert" hidden aria-label="Application notifications">
     <div><strong id="application-alert-heading">New application received</strong><p id="application-alert-message" role="status" aria-live="polite"></p></div>
@@ -2736,15 +2770,86 @@ const showValue = (id, value, fallback) => {
   const node = document.getElementById(id);
   if (node) node.textContent = value == null || String(value).trim() === "" ? fallback : String(value);
 };
-document.querySelectorAll(".dashboard-nav [data-view]").forEach(button => {
+// Category disclosures keep the existing data-view buttons and permission checks.
+const dashboardNav = document.querySelector(".dashboard-nav");
+const dashboardGroups = [...dashboardNav.querySelectorAll(".dashboard-nav-group")];
+const dashboardItems = [...dashboardNav.querySelectorAll("[data-view]")];
+const dashboardItemVisible = item => !item.hidden && item.style.display !== "none";
+function closeDashboardMenus(restoreFocus = false) {
+  dashboardGroups.forEach(group => {
+    const trigger = group.querySelector(".dashboard-nav-trigger");
+    const panel = group.querySelector(".dashboard-nav-panel");
+    if (restoreFocus && !panel.hidden && panel.contains(document.activeElement)) trigger.focus();
+    panel.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+  });
+}
+function syncDashboardMenus() {
+  dashboardGroups.forEach(group => {
+    const items = [...group.querySelectorAll("[data-view]")];
+    const trigger = group.querySelector(".dashboard-nav-trigger");
+    const panel = group.querySelector(".dashboard-nav-panel");
+    group.hidden = !items.some(dashboardItemVisible);
+    trigger.classList.toggle("active", items.some(item => dashboardItemVisible(item) && item.classList.contains("active")));
+    if (group.hidden) {
+      panel.hidden = true;
+      trigger.setAttribute("aria-expanded", "false");
+    }
+  });
+  const pending = document.getElementById("applications-pending-count");
+  const categoryPending = document.getElementById("management-pending-count");
+  const visible = dashboardItemVisible(document.getElementById("applications-nav")) && !pending.hidden && pending.textContent.trim() !== "";
+  categoryPending.hidden = !visible;
+  categoryPending.textContent = visible ? pending.textContent : "";
+  categoryPending.setAttribute("aria-label", !visible ? "" : pending.textContent === "!" ? "Live application count unavailable" : pending.textContent === "…" ? "Checking pending applications" : pending.textContent + " pending applications");
+}
+dashboardGroups.forEach(group => {
+  const trigger = group.querySelector(".dashboard-nav-trigger");
+  const panel = group.querySelector(".dashboard-nav-panel");
+  trigger.addEventListener("click", () => {
+    if (group.hidden) return;
+    const opening = panel.hidden;
+    closeDashboardMenus();
+    if (opening) {
+      panel.hidden = false;
+      trigger.setAttribute("aria-expanded", "true");
+    }
+  });
+  group.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !panel.hidden) {
+      event.preventDefault();
+      closeDashboardMenus();
+      trigger.focus();
+    }
+  });
+});
+document.addEventListener("click", event => {
+  if (!dashboardNav.contains(event.target)) closeDashboardMenus();
+});
+document.addEventListener("focusin", event => {
+  if (!dashboardNav.contains(event.target)) closeDashboardMenus();
+});
+dashboardItems.forEach(button => {
   button.addEventListener("click", () => {
+    if (!dashboardItemVisible(button)) return;
     const target = button.dataset.view;
     if(target==="fleet" && !fleetHub.open()) return;
     if(target==="applications") loadApplications();
-    document.querySelectorAll(".dashboard-nav [data-view]").forEach(item => item.classList.toggle("active", item === button));
+    dashboardItems.forEach(item => {
+      item.classList.toggle("active", item === button);
+      if (item === button) item.setAttribute("aria-current", "page");
+      else item.removeAttribute("aria-current");
+    });
     document.querySelectorAll(".dash-section").forEach(section => section.classList.toggle("active", section.id === "view-" + target));
+    closeDashboardMenus(true);
+    syncDashboardMenus();
   });
 });
+// Existing role checks change inline display styles and application count asynchronously.
+const dashboardMenuObserver = new MutationObserver(syncDashboardMenus);
+dashboardItems.forEach(item => dashboardMenuObserver.observe(item, {attributes:true, attributeFilter:["style","hidden"]}));
+dashboardMenuObserver.observe(document.getElementById("applications-pending-count"), {attributes:true,attributeFilter:["hidden"],childList:true,characterData:true,subtree:true});
+syncDashboardMenus();
 document.getElementById("signout").addEventListener("click", async () => {
   signedStatus.textContent = "Signing out…";
   try { await signOut(auth); document.body.classList.remove("authenticated"); }
@@ -2974,7 +3079,13 @@ async function loadMyTruckyStats(uid) {
 onAuthStateChanged(auth, async (user) => {
   fleetHub.reset();
   stopApplicationNotifications();
-  document.getElementById("applications-nav").style.display="none";
+  // Reset the previous account's navigation before role permissions are loaded.
+  for (const id of ["applications-nav","drivers-nav","fleet-nav","leadership-nav","staff-resources-nav"]) {
+    document.getElementById(id).style.display="none";
+  }
+  closeDashboardMenus();
+  dashboardNav.querySelector('[data-view="overview"]').click();
+  syncDashboardMenus();
   if(registrationInProgress) return;
   const version=++authViewVersion;
   if (user) { registerView.style.display="none"; loginView.classList.add("hide"); }
