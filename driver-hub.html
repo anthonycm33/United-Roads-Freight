@@ -134,6 +134,24 @@ body.authenticated .panel{width:100%;padding:26px}
 #view-fleet .fleet-history-entry{padding:12px 0;border-bottom:1px solid #34516f;overflow-wrap:anywhere}
 #view-fleet .fleet-history-entry p{margin:5px 0}
 #view-fleet .fleet-alert{color:#ffd28a}
+
+/* Driver Awards and Recognition */
+.award-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:12px 0}
+.award-card{background:#0c1b2c;border:1px solid #34516f;border-radius:11px;padding:18px;min-width:0;overflow-wrap:anywhere}
+.award-card strong,.award-card small{display:block}.award-card p{margin:10px 0 0}
+.award-symbol{font-size:30px;line-height:1.25;margin-bottom:8px}
+.award-catalog-group,.award-record{border:1px solid #34516f;border-radius:9px;background:#0c1b2c;margin:10px 0;padding:14px}
+.award-catalog-group summary,.award-record-history summary{cursor:pointer;font-weight:700;color:#acd3ff}
+.award-catalog-item,.award-history-line{padding:10px 0;border-top:1px solid var(--line);margin-top:9px}
+.award-catalog-item p,.award-history-line p{margin:3px 0}.award-history-line small{display:block}
+.award-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.award-form-grid>div{min-width:0}.award-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+.award-actions button,#view-my-awards button{width:auto;margin:0}
+.award-record-heading{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.award-record-heading small{display:block}
+.award-state{font-weight:700;color:#bacbdd}.award-state[data-status="Pending"]{color:#ffd28a}.award-state[data-status="Issued"]{color:#84d9a9}.award-state[data-status="Denied"],.award-state[data-status="Revoked"]{color:#f3aaa8}
+.award-record-history{margin-top:12px}.award-record{overflow-wrap:anywhere}
+#view-my-awards [hidden],#view-award-management [hidden]{display:none!important}
+
 </style>
 <link rel="stylesheet" href="urf-modern.css?v=1">
 </head>
@@ -211,6 +229,7 @@ body.authenticated .panel{width:100%;padding:26px}
       <div id="hub-menu-driver" class="dashboard-nav-panel" hidden>
         <button type="button" class="active" aria-current="page" data-view="overview">Overview</button>
         <button type="button" data-view="profile">My Profile</button>
+        <button type="button" data-view="my-awards">My Awards</button>
         <button type="button" data-view="training">Training</button>
         <button type="button" data-view="requests">Requests</button>
       </div>
@@ -235,6 +254,7 @@ body.authenticated .panel{width:100%;padding:26px}
         <button type="button" data-view="applications" id="applications-nav" style="display:none">Applications <span id="applications-pending-count" class="applications-count" hidden></span></button>
         <button type="button" data-view="drivers" id="drivers-nav" style="display:none">Driver / Department Management</button>
         <button type="button" data-view="leadership" id="leadership-nav" style="display:none">Executive Administration</button>
+        <button type="button" data-view="award-management" id="award-management-nav" style="display:none">Awards Management</button>
       </div>
     </div>
   </nav>
@@ -297,6 +317,7 @@ body.authenticated .panel{width:100%;padding:26px}
       <div class="profile-field"><small>Assigned fleet trucks</small><strong id="fleet-my-trucks">Checking…</strong></div>
       <div class="profile-field"><small>Assigned fleet trailers</small><strong id="fleet-my-trailers">Checking…</strong></div>
       <div class="profile-field"><small>Account email</small><strong id="profile-email">—</strong></div>
+      <div class="profile-field"><small>Awards earned</small><strong id="profile-award-count">Checking…</strong><button type="button" id="profile-awards-link" class="secondary">View my awards</button></div>
     </div>
     <article class="training-record" id="trucky-link-card" style="margin-top:16px">
       <h3>Connect Your Trucky Account</h3>
@@ -461,6 +482,38 @@ body.authenticated .panel{width:100%;padding:26px}
 <button id="announcement-save" type="submit">PUBLISH ANNOUNCEMENT</button><button id="announcement-cancel" class="secondary" type="button" style="display:none">CANCEL EDIT</button></form>
 <p id="announcement-form-status" class="status" role="status"></p></div>
 <div id="announcement-feed" class="training-records"><div class="empty-state">Loading company announcements…</div></div></section>
+    <section id="view-my-awards" class="dash-section">
+      <h2>My Awards &amp; Achievements</h2>
+      <p class="muted">Your official United Roads Freight recognition history.</p>
+      <div class="award-actions"><button id="award-personal-refresh" class="secondary" type="button">Refresh</button></div>
+      <p id="award-personal-status" class="status" role="status"></p>
+      <div id="award-personal-list" class="award-grid"></div>
+      <article class="dash-card"><h3>Award catalog</h3><p class="muted">Mileage and service awards are verified by leadership. No mandatory mileage quota applies.</p><div id="award-catalog"></div></article>
+    </section>
+    <section id="view-award-management" class="dash-section">
+      <h2>Awards Management</h2><p id="award-management-access" class="muted"></p>
+      <article class="dash-card">
+        <h3>Nominate or issue an award</h3>
+        <form id="award-nomination-form">
+          <div class="award-form-grid">
+            <div><label for="award-member">Driver Hub member</label><select id="award-member" required><option value="">Select a member</option></select></div>
+            <div><label for="award-type">Award</label><select id="award-type" required><option value="">Select an award</option></select></div>
+            <div id="award-period-field" hidden><label for="award-period">Recognition month</label><input id="award-period" type="month" disabled></div>
+            <div id="award-submit-mode" hidden><label for="award-mode">Action</label><select id="award-mode"><option value="nominate">Submit nomination</option><option value="issue">Issue directly</option></select></div>
+          </div>
+          <p id="award-criteria" class="muted">Choose an award to see its criteria.</p>
+          <label for="award-reason">Reason and supporting evidence</label><textarea id="award-reason" maxlength="500" rows="3" required placeholder="Describe the achievement and verification."></textarea>
+          <div class="award-actions"><button id="award-submit" type="submit">Submit award</button></div>
+        </form>
+      </article>
+      <article class="dash-card">
+        <h3>Award records</h3><div class="award-form-grid"><div><label for="award-filter-driver">Member history</label><select id="award-filter-driver"><option value="">All members (latest 250)</option></select></div><div><label for="award-filter-status">Status</label><select id="award-filter-status"><option value="">All statuses</option><option>Pending</option><option>Issued</option><option>Denied</option><option>Revoked</option></select></div></div>
+        <div class="award-actions"><button id="award-refresh" type="button" class="secondary">Refresh</button></div>
+        <p id="award-list-status" role="status" class="status"></p><p id="award-summary" class="muted"></p>
+        <form id="award-review-form" class="award-record" hidden><h3 id="award-review-title">Review award</h3><label for="award-review-note">Review note / reason</label><textarea id="award-review-note" maxlength="500" rows="3"></textarea><div class="award-actions"><button id="award-review-save" type="submit">Save review</button><button id="award-review-cancel" type="button" class="secondary">Cancel</button></div></form>
+        <div id="award-records"></div>
+      </article>
+    </section>
     <section id="view-fleet" class="dash-section">
       <h2>Fleet Management</h2>
       <p class="muted">Track equipment by unit number, current operator and service status.</p>
@@ -761,6 +814,7 @@ body.authenticated .panel{width:100%;padding:26px}
 <footer class="foot">United Roads Freight · United in Strength. Driven by Reliability. Delivered with Excellence.</footer>
 <script type="module">
 import { createFleetHub } from "./fleet-ui.js?v=2";
+import { createAwardsHub } from "./awards-ui.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
 
@@ -803,6 +857,7 @@ const db = getFirestore(app);
 const functions = getFunctions(app, "us-central1");
 const manageLeadership = httpsCallable(functions, "manageLeadership");
 const fleetHub = createFleetHub({ auth, manageLeadership });
+const awardsHub = createAwardsHub({ auth, manageLeadership });
 const linkTruckySteamId = httpsCallable(functions, "linkTruckySteamId");
 const driverApplication = httpsCallable(functions, "driverApplication");
 
@@ -2538,6 +2593,7 @@ async function setupTraining(user) {
     currentLeadership=leadershipSnap.exists()?leadershipSnap.data():null;
     const role=currentLeadership?.role||"";
     fleetHub.setLeadership(user, currentLeadership);
+    awardsHub.setLeadership(user, currentLeadership);
     startApplicationNotifications(user.uid,role);
     document.getElementById("staff-resources-nav").style.display=currentLeadership?"inline-block":"none";
     canManageCompanyEvents = ["admin","coo","cpro","public_relations","pr"].includes(role) ||
@@ -2843,6 +2899,8 @@ dashboardItems.forEach(button => {
     if (!dashboardItemVisible(button)) return;
     const target = button.dataset.view;
     if(target==="fleet" && !fleetHub.open()) return;
+    if(target==="award-management" && !awardsHub.open()) return;
+    if(target==="my-awards") awardsHub.loadMine();
     if(target==="applications") loadApplications();
     dashboardItems.forEach(item => {
       item.classList.toggle("active", item === button);
@@ -2942,6 +3000,7 @@ async function loadCompanyAnnouncements(){
 document.getElementById("overview-announcements-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="announcements"]')?.click());
 document.getElementById("overview-events-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="convoys"]')?.click());
 document.getElementById("overview-profile-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="profile"]')?.click());
+document.getElementById("profile-awards-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="my-awards"]')?.click());
 document.getElementById("overview-leave-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="requests"]')?.click());
 document.getElementById("overview-promotion-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="requests"]')?.click());
 document.getElementById("announcement-form").addEventListener("submit",async event=>{
@@ -3087,9 +3146,10 @@ async function loadMyTruckyStats(uid) {
 
 onAuthStateChanged(auth, async (user) => {
   fleetHub.reset();
+  awardsHub.reset();
   stopApplicationNotifications();
   // Reset the previous account's navigation before role permissions are loaded.
-  for (const id of ["applications-nav","drivers-nav","fleet-nav","leadership-nav","staff-resources-nav"]) {
+  for (const id of ["applications-nav","drivers-nav","fleet-nav","leadership-nav","staff-resources-nav","award-management-nav"]) {
     document.getElementById(id).style.display="none";
   }
   closeDashboardMenus();
@@ -3154,6 +3214,7 @@ onAuthStateChanged(auth, async (user) => {
     loginView.classList.add("hide");signedView.classList.add("show");
     showValue("profile-email",user.email,"Not available");
     fleetHub.loadMine(user.uid);
+    awardsHub.loadMine(user.uid);
     await setupTraining(user);
     await loadMyLeaveRequests();
     await loadMyPromotionRequests();

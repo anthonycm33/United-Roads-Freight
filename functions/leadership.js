@@ -4,6 +4,7 @@ const { FieldValue } = require("firebase-admin/firestore");
 const logger = require("firebase-functions/logger");
 const { db, cleanString } = require("./shared");
 const { FLEET_OPERATIONS, handleFleetOperation } = require("./fleet");
+const { AWARD_OPERATIONS, handleAwardsOperation } = require("./awards");
 
 const ALLOWED_ROLES = new Set([
   "admin",
@@ -71,6 +72,7 @@ exports.manageLeadership = onCall({
   const data = request.data || {};
   const operation = data.operation;
   if (FLEET_OPERATIONS.has(operation)) return await handleFleetOperation(request, { db, FieldValue, HttpsError });
+  if (AWARD_OPERATIONS.has(operation)) return await handleAwardsOperation(request, { db, FieldValue, HttpsError });
   if (operation === "findTrainerCandidates") {
     const actor = await requireHROrExecutive(request);
     const term = cleanString(data.term, "Search term", 80).toLowerCase();
