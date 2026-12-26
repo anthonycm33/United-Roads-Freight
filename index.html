@@ -57,6 +57,9 @@ footer{padding:35px 0;background:#060b13;border-top:1px solid var(--line)}.foot{
 
 /* Public homepage: hide the driver roster; Driver Hub management remains available. */
 #driver-roster{display:none!important;}
+#leadership .roster{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1050px){#leadership .roster{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#leadership .roster{grid-template-columns:1fr}}
 </style>
 <link rel="stylesheet" href="urf-modern.css?v=1">
 </head>
@@ -104,6 +107,7 @@ footer{padding:35px 0;background:#060b13;border-top:1px solid var(--line)}.foot{
  <article class="person"><div class="avatar">AC</div><div class="role">Owner / CEO</div><h3>Anthonycm33</h3><p>Company Owner &amp; Chief Executive Officer</p></article>
  <article class="person"><div class="avatar">MC</div><div class="role">Chief Operating Officer</div><h3>McCali</h3><p>Company Operations &amp; Management</p></article>
  <article class="person"><div class="avatar">G</div><div class="role">Chief Human Resources Officer</div><h3>Ginger478</h3><p>Human Resources &amp; Driver Support</p></article>
+ <article class="person"><div class="avatar">AP</div><div class="role">ATS Operations Manager</div><h3>AngryPatriot</h3><p>American Truck Simulator Operations &amp; Driver Support</p></article>
 </div></div></section>
 
 <section class="dark-section" id="driver-roster">
