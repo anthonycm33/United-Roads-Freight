@@ -5,6 +5,12 @@ const logger = require("firebase-functions/logger");
 const { db, cleanString } = require("./shared");
 const { FLEET_OPERATIONS, handleFleetOperation } = require("./fleet");
 const { AWARD_OPERATIONS, handleAwardsOperation } = require("./awards");
+const { fetchPublicLeadership } = require("./publicLeadership");
+
+// Brief per-instance cache to avoid repeatedly reading Firestore on public visits.
+let publicLeadershipCache = null;
+let publicLeadershipExpires = 0;
+let publicLeadershipRequest = null;
 
 const ALLOWED_ROLES = new Set([
   "admin",
@@ -71,6 +77,23 @@ exports.manageLeadership = onCall({
   try {
   const data = request.data || {};
   const operation = data.operation;
+  // The only unauthenticated operation: a read-only allowlisted public projection.
+  if (operation === "publicLeadership") {
+    try {
+      if (publicLeadershipCache && Date.now() < publicLeadershipExpires) return { members: publicLeadershipCache };
+      if (!publicLeadershipRequest) {
+        publicLeadershipRequest = fetchPublicLeadership(db).then(members => {
+          publicLeadershipCache = members;
+          publicLeadershipExpires = Date.now() + 30000;
+          return members;
+        }).finally(() => { publicLeadershipRequest = null; });
+      }
+      return { members: await publicLeadershipRequest };
+    } catch (error) {
+      logger.error("Public leadership directory unavailable.", {code: error?.code || "unknown"});
+      throw new HttpsError("unavailable", "The public leadership directory is temporarily unavailable.");
+    }
+  }
   if (FLEET_OPERATIONS.has(operation)) return await handleFleetOperation(request, { db, FieldValue, HttpsError });
   if (AWARD_OPERATIONS.has(operation)) return await handleAwardsOperation(request, { db, FieldValue, HttpsError });
   if (operation === "findTrainerCandidates") {

@@ -103,7 +103,8 @@ footer{padding:35px 0;background:#060b13;border-top:1px solid var(--line)}.foot{
 </div></div></section>
 
 <section class="dark-section" id="leadership"><div class="wrap"><div class="section-head"><div class="eyebrow">The team behind the wheel</div><h2>Leadership team</h2><p>Meet the leadership team guiding United Roads Freight.</p></div>
-<div class="roster">
+<p id="public-leadership-status" class="muted" role="status" hidden></p>
+<div class="roster" id="public-leadership-list">
  <article class="person"><div class="avatar">AC</div><div class="role">Owner / CEO</div><h3>Anthonycm33</h3><p>Company Owner &amp; Chief Executive Officer</p></article>
  <article class="person"><div class="avatar">MC</div><div class="role">Chief Operating Officer</div><h3>McCali</h3><p>Company Operations &amp; Management</p></article>
  <article class="person"><div class="avatar">G</div><div class="role">Chief Human Resources Officer</div><h3>Ginger478</h3><p>Human Resources &amp; Driver Support</p></article>
@@ -189,6 +190,7 @@ footer{padding:35px 0;background:#060b13;border-top:1px solid var(--line)}.foot{
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
 import { getFirestore, collection, doc, getDoc, onSnapshot, addDoc, updateDoc, deleteDoc, query, orderBy, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 /*
@@ -230,6 +232,52 @@ function make(tag, className, text) {
   if (className) el.className = className;
   if (text !== undefined) el.textContent = text;
   return el;
+}
+
+// Public leadership: use a server-side projection, NEVER read the private
+// leadership or drivers collection to populate the public leadership cards.
+function startPublicLeadership(app) {
+  const list = document.getElementById("public-leadership-list");
+  const status = document.getElementById("public-leadership-status");
+  const getLeadership = httpsCallable(getFunctions(app,"us-central1"),"manageLeadership",{timeout:15000});
+  let pending = false;
+  let live = false;
+  let lastAttempt = 0;
+  async function refresh() {
+    if (pending || document.hidden || Date.now() - lastAttempt < 15000) return;
+    pending = true;
+    lastAttempt = Date.now();
+    try {
+      const {data} = await getLeadership({operation:"publicLeadership"});
+      if (!Array.isArray(data?.members) || data.members.some(member =>
+        !member || typeof member.name !== "string" || !member.name.trim() ||
+        typeof member.title !== "string" || !member.title.trim() ||
+        typeof member.description !== "string")) throw new Error("Invalid leadership response");
+      const cards = data.members.map(member => {
+        const card = make("article","person");
+        const initials = member.name.trim().split(/\s+/).slice(0,2).map(part=>part[0]).join("").toUpperCase();
+        const avatar = make("div","avatar",initials);
+        avatar.setAttribute("aria-hidden","true");
+        card.append(avatar,make("div","role",member.title),make("h3","",member.name),
+          make("p","",member.description));
+        return card;
+      });
+      list.replaceChildren(...(cards.length ? cards : [make("p","muted","No leadership positions are currently published.")]));
+      live = true;
+      status.hidden = true;
+      status.textContent = "";
+    } catch (error) {
+      // Keep the explicitly labeled last known listing on a temporary outage.
+      status.textContent = live ? "Live leadership directory temporarily unavailable. Showing the last retrieved listing."
+        : "Live leadership directory temporarily unavailable. Showing the previously published listing.";
+      status.hidden = false;
+    } finally {
+      pending = false;
+    }
+  }
+  refresh();
+  window.setInterval(refresh,120000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden) refresh();});
 }
 
 function renderDrivers() {
@@ -353,6 +401,7 @@ if (!configured) {
     const app = initializeApp(firebaseConfig);
     auth = getAuth(app);
     db = getFirestore(app);
+    startPublicLeadership(app);
     // Public homepage: show only published company announcements.
     const publicAnnouncements = document.getElementById("public-announcements");
     onSnapshot(
