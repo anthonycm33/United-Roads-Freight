@@ -26,12 +26,41 @@ export function createModHub({auth, manageLeadership}) {
   const current = token => token === generation && !!uid && auth.currentUser?.uid === uid;
   const field = name => $("mod-form").elements.namedItem(name);
   const keys = ["name","game","requirement","version","gameVersion","convoy","downloadUrl","loadOrder","instructions","description","changeNote"];
+  const actionPanel = el("div",null,"mod-card");
+  actionPanel.hidden = true;
+  actionPanel.setAttribute("aria-labelledby","mod-action-heading");
+  $("mod-status").after(actionPanel);
+  function closeAction() { actionPanel.hidden = true; actionPanel.replaceChildren(); }
   function closeEditor() { edit = null; $("mod-form").reset(); $("mod-editor").hidden = true; }
+  function openAction({title,description,label,value="",type="text",maxLength,submitLabel,onSubmit}) {
+    closeEditor(); closeAction();
+    const heading = el("h3",title); heading.id = "mod-action-heading";
+    const form = el("form");
+    const labelNode = el("label",label);
+    const input = el("input"); input.type=type; input.value=value; input.required=true; input.maxLength=maxLength; input.autocomplete="off";
+    labelNode.append(input);
+    const feedback = el("p",null,"status"); feedback.setAttribute("role","status");
+    const actions = el("div",null,"mod-actions");
+    const submit = el("button",submitLabel); submit.type="submit";
+    const cancel = button("Cancel",closeAction);
+    actions.append(submit,cancel); form.append(labelNode,feedback,actions);
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if (busy || !current(generation)) return;
+      feedback.textContent="";
+      const result = await onSubmit(input.value.trim());
+      if (!actionPanel.hidden && result) feedback.textContent=result;
+    });
+    actionPanel.append(heading,el("p",description,"muted"),form);
+    actionPanel.hidden=false;
+    actionPanel.scrollIntoView({block:"center",behavior:"smooth"});
+    input.focus({preventScroll:true});
+  }
   function reset() {
     generation++; sequence++; uid = ""; mods = []; history = []; scopes = []; busy = false; loaded = false; $("company-file-section").hidden = true; $("company-file-list").replaceChildren(); $("company-folder-actions").replaceChildren();
     $("mod-nav").hidden = true; $("overview-download-link").hidden = true; $("mod-archive-filter-label").hidden = true; $("mod-add").hidden = true; $("mod-add").disabled = true; $("mod-refresh").disabled = false;
     $("mod-list").replaceChildren(); $("mod-history").replaceChildren(); $("mod-game").value = "ATS"; $("mod-requirement").value = ""; $("mod-search").value = ""; $("mod-convoy-filter").value = ""; $("mod-archive-filter").value = "active"; $("mod-match-count").textContent = ""; for (const id of ["mod-total","mod-required-total","mod-optional-total","mod-tested-total"]) $(id).textContent = "—";
-    closeEditor(); for (const b of $("mod-form").querySelectorAll("button")) b.disabled = false; status("");
+    closeEditor(); closeAction(); for (const b of $("mod-form").querySelectorAll("button")) b.disabled = false; status("");
   }
   function authorize(user) {
     if (auth.currentUser?.uid !== user?.uid) return;
@@ -45,14 +74,14 @@ export function createModHub({auth, manageLeadership}) {
   function editFolder() {
     if (!loaded || busy || !scopes.includes("ATS") || !current(generation)) return;
     const existing = folderEntry();
-    const input = window.prompt("Enter the URF Google Drive folder sharing link. Keep the folder restricted in Google Drive and grant access to approved drivers.", existing?.downloadUrl || "");
-    if (input === null) return;
-    const url = folderUrl(input.trim());
-    if (!url) { status("Enter a valid https://drive.google.com/drive/folders/… link."); return; }
-    // Internal catalog record; excluded from individual mod requirements/load-order counts.
-    const mod = {name:FOLDER_NAME,game:"ATS",requirement:"Optional",version:"Folder",gameVersion:"Not applicable",convoy:"Not tested",downloadUrl:url,loadOrder:9999,
-      instructions:"Open the shared Drive folder and select the approved .scs files. Google Drive controls file access.",description:"Official company file folder (not a load-order item).",changeNote:"Updated official ATS company download folder."};
-    mutate({operation:"modsSave",...(existing?{id:existing.id,revision:existing.revision}:{}),mod});
+    openAction({title:"Google Drive company folder",description:"Keep the folder restricted in Google Drive and grant access to approved drivers.",label:"Google Drive sharing link",value:existing?.downloadUrl||"",type:"url",maxLength:2000,submitLabel:"Save folder link",onSubmit:async input=>{
+      const url=folderUrl(input);
+      if (!url) return "Enter a valid https://drive.google.com/drive/folders/… link.";
+      if (!scopes.includes("ATS")) return "You no longer have access to manage ATS downloads.";
+      const mod = {name:FOLDER_NAME,game:"ATS",requirement:"Optional",version:"Folder",gameVersion:"Not applicable",convoy:"Not tested",downloadUrl:url,loadOrder:9999,
+        instructions:"Open the shared Drive folder and select the approved .scs files. Google Drive controls file access.",description:"Official company file folder (not a load-order item).",changeNote:"Updated official ATS company download folder."};
+      return await mutate({operation:"modsSave",...(existing?{id:existing.id,revision:existing.revision}:{}),mod});
+    }});
   }
   function renderCompanyFiles(game,search) {
     const section = $("company-file-section"), actions = $("company-folder-actions");
@@ -85,13 +114,13 @@ export function createModHub({auth, manageLeadership}) {
     $("mod-add").hidden = !manageable; $("mod-add").disabled = busy;
     $("mod-archive-filter-label").hidden = !manageable;
     if (!manageable) $("mod-archive-filter").value = "active";
-    const search = $("mod-search").value.trim().toLowerCase(), convoy = $("mod-convoy-filter").value, archive = $("mod-archive-filter").value;
+    const search = $("mod-search").value.trim().toLowerCase(), convoy = $("mod-convoy-filter").value, archiveFilter = $("mod-archive-filter").value;
     renderCompanyFiles(game,search);
     const published = mods.filter(m => m.game === game && !m.archived && !isFolder(m));
     const counts = {"mod-total":published.length,"mod-required-total":published.filter(m=>m.requirement==="Required").length,"mod-optional-total":published.filter(m=>m.requirement==="Optional").length,"mod-tested-total":published.filter(m=>m.convoy==="Tested compatible").length};
     for (const [id,value] of Object.entries(counts)) $(id).textContent = loaded ? String(value) : "—";
     const rows = mods.filter(m => !isFolder(m) && m.game === game && (!requirement || m.requirement === requirement) && (!convoy || m.convoy === convoy)
-      && (archive === "all" || (archive === "archived" ? m.archived : !m.archived))
+      && (archiveFilter === "all" || (archiveFilter === "archived" ? m.archived : !m.archived))
       && (!search || [m.name,m.description,m.version,m.gameVersion].some(value=>String(value||"").toLowerCase().includes(search))))
       .sort((a,b) => a.archived-b.archived || a.loadOrder-b.loadOrder || a.name.localeCompare(b.name));
     $("mod-match-count").textContent = loaded ? rows.length+" matching download"+(rows.length===1?"":"s") : "";
@@ -136,14 +165,14 @@ export function createModHub({auth, manageLeadership}) {
       mods = data.mods || []; history = data.history || []; scopes = data.scopes || []; loaded = true; render(); status("");
     } catch (error) {
       if (!current(token) || seq !== sequence) return;
-      mods = []; history = []; scopes = []; loaded = false; closeEditor(); render();
+      mods = []; history = []; scopes = []; loaded = false; closeEditor(); closeAction(); render();
       status(error?.code === "functions/permission-denied" ? "Approved URF membership is required." : "Mod Center unavailable. Please refresh or contact leadership.");
     } finally { if (current(token) && seq === sequence) $("mod-refresh").disabled = false; }
   }
   function open() { if (!uid || auth.currentUser?.uid !== uid) return false; refresh(); return true; }
   function openEditor(m = null) {
     if (busy || !scopes.includes(m?.game || $("mod-game").value)) return;
-    closeEditor(); edit = m;
+    closeEditor(); closeAction(); edit = m;
     for (const option of field("game").options) option.disabled = !scopes.includes(option.value);
     for (const k of keys) if (m && k !== "changeNote") field(k).value = m[k] ?? "";
     if (!m) field("game").value = $("mod-game").value;
@@ -153,6 +182,7 @@ export function createModHub({auth, manageLeadership}) {
   function setBusy(value) {
     busy = value;
     for (const b of $("mod-form").querySelectorAll("button")) b.disabled = value;
+    for (const b of actionPanel.querySelectorAll("button")) b.disabled = value;
     render();
   }
   async function mutate(input) {
@@ -162,14 +192,17 @@ export function createModHub({auth, manageLeadership}) {
     try {
       await call(input);
       if (!current(token)) return;
-      closeEditor(); await refresh(); if (current(token) && !$("mod-status").textContent) status("Changes saved.");
-    } catch (error) { if (current(token)) status(error?.message || "Unable to save changes."); }
+      closeEditor(); closeAction(); await refresh(); if (current(token) && !$("mod-status").textContent) status("Changes saved."); return "";
+    } catch (error) { if (current(token)) {const message=error?.message || "Unable to save changes.";status(message);return message;} }
     finally { if (current(token)) setBusy(false); }
   }
   function archive(m) {
-    if (busy) return;
-    const note = window.prompt("Archive " + m.name + "? Enter a reason. Its download will be removed from the active catalog and its history retained.");
-    if (note?.trim()) mutate({operation:"modsArchive", id:m.id, revision:m.revision, note:note.trim()});
+    if (busy || !loaded || !current(generation) || !scopes.includes(m.game) || m.archived) return;
+    openAction({title:"Remove "+m.name+" from active downloads?",description:"The listing will be archived, not permanently deleted. Its download will no longer appear for drivers and its history will be retained.",label:"Archive reason",value:m.game==="ATS" && m.name==="URF Official Mods"?"Replaced by Google Drive Company Download Center":"",maxLength:500,submitLabel:"Confirm archive",onSubmit:async note=>{
+      if (!note) return "Enter an archive reason.";
+      if (!scopes.includes(m.game)) return "You no longer have access to manage these downloads.";
+      return await mutate({operation:"modsArchive",id:m.id,revision:m.revision,note});
+    }});
   }
   $("mod-form").addEventListener("submit", event => {
     event.preventDefault();
@@ -180,7 +213,7 @@ export function createModHub({auth, manageLeadership}) {
   $("mod-add").addEventListener("click", () => openEditor());
   $("mod-cancel").addEventListener("click", closeEditor);
   $("mod-refresh").addEventListener("click", refresh);
-  $("mod-game").addEventListener("change", () => {closeEditor(); $("mod-archive-filter").value = "active"; render();});
+  $("mod-game").addEventListener("change", () => {closeEditor(); closeAction(); $("mod-archive-filter").value = "active"; render();});
   $("mod-requirement").addEventListener("change", render);
   $("mod-search").addEventListener("input", render);
   $("mod-convoy-filter").addEventListener("change", render);
