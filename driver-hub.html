@@ -1040,6 +1040,8 @@ import {
   query,
   where,
   getDocs,
+  getDocsFromServer,
+  runTransaction,
   getDocFromServer,
   getCountFromServer,
   onSnapshot,
@@ -1512,6 +1514,35 @@ const trainingDays = [
   "Road test and driving assessment",
   "Final evaluation and completion"
 ];
+function completedTrainingRecord(record) {
+  const status = String(record.status || record.trainingOutcome || record.outcome || "").trim().toLowerCase();
+  return ["completed","passed"].includes(status) && Array.isArray(record.dayChecks)
+    && record.dayChecks.length >= 7 && record.dayChecks.slice(0,7).every(Boolean);
+}
+function approvedOrientation(profile) {
+  return String(profile?.orientationStatus || "").trim().toLowerCase() === "approved"
+    && !!profile?.orientationApprovedAt && !!(profile.driverId || profile.employeeId);
+}
+async function deleteCompletedTrainingRecord(recordId, driverUid, actorUid) {
+  const authorized = () => !!actorUid && auth.currentUser?.uid === actorUid && currentUser?.uid === actorUid
+    && (trainingIsExecutive || trainingIsHR);
+  if (!authorized() || !driverUid) throw new Error("Only authorized management can remove a completed training record.");
+  const profiles = await getDocsFromServer(query(collection(db,"drivers"),where("authUid","==",driverUid)));
+  if (profiles.size !== 1) throw new Error("A unique driver profile could not be verified. No record was deleted.");
+  const profileRef = profiles.docs[0].ref;
+  const recordRef = doc(db,"trainingRecords",recordId);
+  await runTransaction(db,async transaction=>{
+    if (!authorized()) throw new Error("Your session changed. Please sign in again.");
+    const profile = await transaction.get(profileRef);
+    const record = await transaction.get(recordRef);
+    if (!profile.exists() || profile.data().authUid !== driverUid || !approvedOrientation(profile.data()))
+      throw new Error("Final orientation clearance must be approved before deleting a completed training record.");
+    if (!record.exists() || record.data().driverUid !== driverUid || !completedTrainingRecord(record.data()))
+      throw new Error("This record is no longer completed or could not be verified. No record was deleted.");
+    if (!authorized()) throw new Error("Your session changed. Please sign in again.");
+    transaction.delete(recordRef);
+  });
+}
 function trainingDisclosure(key, title, note, openKeys, className = "training-task-panel") {
   const details = document.createElement("details");
   details.className = "training-disclosure " + className;
@@ -1884,6 +1915,29 @@ function makeTrainingCard(record, recordId, canEdit, openKeys = new Set(), multi
     }
     clearancePanel.summaryNote.textContent = hasRequirements ? "Ready for approval" : "Requirements incomplete";
     card.appendChild(clearancePanel.details);
+    if (trainingPassed && orientationDaysComplete && record.driverUid) {
+      const cleanup = task("cleanup","Delete completed training record");
+      const explanation = document.createElement("p");
+      explanation.className="muted";
+      explanation.textContent="For completed records remaining after final orientation approval. Deletes only this record, not the driver profile or account.";
+      const remove = document.createElement("button");
+      remove.type="button";remove.className="secondary";remove.textContent="DELETE COMPLETED RECORD";
+      const message = document.createElement("p");message.className="status";message.setAttribute("role","status");
+      const actorUid=currentUser?.uid;
+      remove.addEventListener("click",async()=>{
+        if(!window.confirm("Permanently delete this completed training record for "+(record.driverName||"this driver")+"? The driver account and orientation clearance will remain. This cannot be undone."))return;
+        remove.disabled=true;remove.textContent="CHECKING & DELETING…";message.textContent="";
+        try {
+          await deleteCompletedTrainingRecord(recordId,record.driverUid,actorUid);
+          message.textContent="Completed training record deleted.";
+          await loadTraining();
+        }catch(error){
+          console.error("Completed training cleanup failed:",error);
+          message.textContent=error.message||"Could not delete training record. Check permissions.";
+        }finally{remove.disabled=false;remove.textContent="DELETE COMPLETED RECORD";}
+      });
+      cleanup.body.append(explanation,remove,message);card.appendChild(cleanup.details);
+    }
   }
 
   return recordPanel.details;
@@ -2851,15 +2905,28 @@ async function loadTraining() {
       document.getElementById("training-count-unassigned").textContent=records.filter(x=>!x.data.trainerUid).length;
       document.getElementById("training-dashboard-scope").textContent=trainingIsExecutive||trainingIsHR?"Company-wide training records.":"Training records assigned to you.";
     } else if(managementSummary) managementSummary.style.display="none";
-    if(!records.length){list.innerHTML='<div class="empty-state">No training records have been assigned yet. Contact HR if you believe this is an error.</div>';summaryStatus.textContent="Not Assigned";summaryProgress.textContent="0%";summaryTrainer.textContent="Not assigned";showValue("overview-training","Training not yet assigned","Training not yet assigned");showValue("overview-training-progress","Progress: 0%","Progress: 0%");const bar=document.getElementById("overview-training-bar");if(bar)bar.style.width="0%";return;}
-    const own=records.find(x=>x.data.driverUid===currentUser.uid)?.data||records[0].data;
-    summaryStatus.textContent=trainingStatusText(own.status);
-    const progress=Math.max(0,Math.min(100,Number(own.progress)||0));
+    const own=records.find(x=>x.data.driverUid===owner)?.data;
+    let cleared=false;
+    if (!own && owner) {
+      try {
+        const profiles=await getDocs(query(collection(db,"drivers"),where("authUid","==",owner)));
+        cleared=profiles.size===1&&approvedOrientation(profiles.docs[0].data());
+      } catch(error) { console.warn("Could not check orientation clearance:",error); }
+    }
+    if(auth.currentUser?.uid!==owner||currentUser?.uid!==owner)return;
+    const label=own?trainingStatusText(own.status):cleared?"Completed":"Not Assigned";
+    const progress=own?Math.max(0,Math.min(100,Number(own.progress)||0)):cleared?100:0;
+    summaryStatus.textContent=label;
     summaryProgress.textContent=progress+"%";
-    summaryTrainer.textContent=safeText(own.trainerName);
-    showValue("overview-training",trainingStatusText(own.status),"Training status unavailable");
+    summaryTrainer.textContent=own?safeText(own.trainerName):cleared?"Orientation approved":"Not assigned";
+    showValue("overview-training",label,"Training status unavailable");
     showValue("overview-training-progress","Progress: "+progress+"%","Progress: "+progress+"%");
     const overviewBar=document.getElementById("overview-training-bar");if(overviewBar)overviewBar.style.width=progress+"%";
+    if(!records.length){
+      list.innerHTML='<div class="empty-state"></div>';
+      list.firstElementChild.textContent=cleared?"Orientation approved. No remaining training records.":"No training records to display.";
+      return;
+    }
     renderTrainingRecords(list, records, openKeys);
   } catch(error){console.error("Training load error:",error);list.innerHTML='<div class="empty-state">Training records could not be loaded. Check Firestore permissions and assigned trainer details.</div>';summaryStatus.textContent="Unavailable";}
 }
@@ -3547,7 +3614,7 @@ onAuthStateChanged(auth, async (user) => {
     showValue("overview-department", "Department: " + (department || "Not assigned"), "");
     showValue("overview-truck", "Truck description: " + (truck || "Not recorded"), "");
     showValue("overview-driver-id", "Driver ID: " + (driverId || "Not assigned"), "");
-    if (driver.trainingStatus || driver.trainingProgress) {
+    if (!approvedOrientation(driver) && (driver.trainingStatus || driver.trainingProgress)) {
       showValue("overview-training", driver.trainingStatus || driver.trainingProgress, "Not assigned");
     }
     const joinedValue=driver.joinDate||driver.createdAt;
