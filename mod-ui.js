@@ -14,6 +14,7 @@ export function createModHub({auth, manageLeadership}) {
     {name:"URF Custom Trailer Mudflaps",filename:"URF_Custom_Trailer_Mudflaps.scs",version:"Not specified",size:"379 KB"}
   ];
   const isFolder = m => m.game === "ATS" && m.name === FOLDER_NAME;
+  const isConnectionSetting = m => m.game === "ATS" && m.name === "URF Official ATS Convoy (Connection Settings)";
   function folderUrl(value) {
     try {
       const url = new URL(value);
@@ -116,10 +117,10 @@ export function createModHub({auth, manageLeadership}) {
     if (!manageable) $("mod-archive-filter").value = "active";
     const search = $("mod-search").value.trim().toLowerCase(), convoy = $("mod-convoy-filter").value, archiveFilter = $("mod-archive-filter").value;
     renderCompanyFiles(game,search);
-    const published = mods.filter(m => m.game === game && !m.archived && !isFolder(m));
+    const published = mods.filter(m => m.game === game && !m.archived && !isFolder(m) && !isConnectionSetting(m));
     const counts = {"mod-total":published.length,"mod-required-total":published.filter(m=>m.requirement==="Required").length,"mod-optional-total":published.filter(m=>m.requirement==="Optional").length,"mod-tested-total":published.filter(m=>m.convoy==="Tested compatible").length};
     for (const [id,value] of Object.entries(counts)) $(id).textContent = loaded ? String(value) : "—";
-    const rows = mods.filter(m => !isFolder(m) && m.game === game && (!requirement || m.requirement === requirement) && (!convoy || m.convoy === convoy)
+    const rows = mods.filter(m => !isFolder(m) && !isConnectionSetting(m) && m.game === game && (!requirement || m.requirement === requirement) && (!convoy || m.convoy === convoy)
       && (archiveFilter === "all" || (archiveFilter === "archived" ? m.archived : !m.archived))
       && (!search || [m.name,m.description,m.version,m.gameVersion].some(value=>String(value||"").toLowerCase().includes(search))))
       .sort((a,b) => a.archived-b.archived || a.loadOrder-b.loadOrder || a.name.localeCompare(b.name));
