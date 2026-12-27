@@ -1552,6 +1552,25 @@ async function deleteCompletedTrainingRecord(recordId, driverUid, actorUid) {
     transaction.delete(recordRef);
   });
 }
+async function executiveCleanupTrainingRecord(recordId,driverUid,actorUid) {
+  const authorized=()=>!!actorUid&&auth.currentUser?.uid===actorUid&&currentUser?.uid===actorUid&&trainingIsExecutive;
+  if(!authorized()||!driverUid)throw new Error("Executive authorization is required.");
+  const profiles=await getDocsFromServer(query(collection(db,"drivers"),where("authUid","==",driverUid)));
+  if(profiles.size!==1)throw new Error("A unique driver profile could not be verified. No record was deleted.");
+  const profileRef=profiles.docs[0].ref;
+  const recordRef=doc(db,"trainingRecords",recordId);
+  await runTransaction(db,async transaction=>{
+    if(!authorized())throw new Error("Your session changed. Please sign in again.");
+    const [leader,profile,record]=await Promise.all([transaction.get(doc(db,"leadership",actorUid)),transaction.get(profileRef),transaction.get(recordRef)]);
+    if(!leader.exists()||!["admin","coo"].includes(leader.data().role))throw new Error("Executive authorization is required.");
+    if(!profile.exists()||profile.data().authUid!==driverUid||!approvedOrientation(profile.data()))
+      throw new Error("This driver does not have approved orientation clearance. Approve or fast-track orientation first.");
+    if(!record.exists()||record.data().driverUid!==driverUid)
+      throw new Error("The selected training record has changed or no longer exists. No record was deleted.");
+    if(!authorized())throw new Error("Your session changed. Please sign in again.");
+    transaction.delete(recordRef);
+  });
+}
 function orientationRequirements(record) {
   return [
     ["Training status: Passed",["passed","completed"].includes(String(record.status||record.trainingOutcome||record.outcome||"").trim().toLowerCase())],
@@ -1575,7 +1594,7 @@ async function fastTrackOrientation(recordId,driverUid,actorUid,reason,expectedW
     if(!leader.exists()||!["admin","coo"].includes(leader.data().role))throw new Error("Executive authorization is required.");
     if(!profile.exists()||profile.data().authUid!==driverUid||!record.exists()||record.data().driverUid!==driverUid)throw new Error("The training record or driver profile changed. Refresh and try again.");
     const driverData=profile.data(), actual=record.data();
-    if(approvedOrientation(driverData))throw new Error("This driver already has orientation clearance. Use the completed-record cleanup option if needed.");
+    if(approvedOrientation(driverData))throw new Error("This driver already has orientation clearance. Use Delete completed record or Executive cleanup override beside the training record.");
     const waived=orientationRequirements(actual).filter(([,met])=>!met).map(([label])=>label);
     if(!waived.length)throw new Error("All requirements are met. Use normal orientation approval.");
     if(JSON.stringify(waived)!==JSON.stringify(expectedWaivers))throw new Error("Training requirements changed. Refresh and review the waivers again.");
@@ -1975,25 +1994,29 @@ function makeTrainingCard(record, recordId, canEdit, openKeys = new Set(), multi
     }
     clearancePanel.summaryNote.textContent = hasRequirements ? "Ready for approval" : "Requirements incomplete";
     card.appendChild(clearancePanel.details);
-    if (trainingPassed && orientationDaysComplete && record.driverUid) {
+    if (record.driverUid && ((trainingPassed && orientationDaysComplete) || trainingIsExecutive)) {
       const wrapper=document.createElement("div");wrapper.className="training-record-with-action";
       const actions=document.createElement("div");actions.className="training-record-action";
       wrapper.append(recordPanel.details,actions);
       const remove = document.createElement("button");
-      remove.type="button";remove.className="secondary training-delete-record";remove.textContent="Delete completed record";
+      const isCompleted=trainingPassed&&orientationDaysComplete;
+      const removeLabel=isCompleted?"Delete completed record":"Executive cleanup override";
+      remove.type="button";remove.className="secondary training-delete-record";remove.textContent=removeLabel;
       const message = document.createElement("p");message.className="status";message.setAttribute("role","status");
       const actorUid=currentUser?.uid;
       remove.addEventListener("click",async()=>{
-        if(!window.confirm("Permanently delete this completed training record for "+(record.driverName||"this driver")+"? The driver account and orientation clearance will remain. This cannot be undone."))return;
+        const action=isCompleted?"Permanently delete this completed training record":"Permanently remove this incomplete or duplicate training record using executive cleanup";
+        if(!window.confirm(action+" for "+(record.driverName||"this driver")+"? Existing approved orientation clearance is required. The driver account, Driver ID, and orientation clearance will remain. This cannot be undone."))return;
         remove.disabled=true;remove.textContent="CHECKING & DELETING…";message.textContent="";
         try {
-          await deleteCompletedTrainingRecord(recordId,record.driverUid,actorUid);
-          message.textContent="Completed training record deleted.";
+          if(isCompleted)await deleteCompletedTrainingRecord(recordId,record.driverUid,actorUid);
+          else await executiveCleanupTrainingRecord(recordId,record.driverUid,actorUid);
+          message.textContent="Selected training record deleted.";
           await loadTraining();
         }catch(error){
           console.error("Completed training cleanup failed:",error);
           message.textContent=error.message||"Could not delete training record. Check permissions.";
-        }finally{remove.disabled=false;remove.textContent="Delete completed record";}
+        }finally{remove.disabled=false;remove.textContent=removeLabel;}
       });
       actions.append(remove,message);return wrapper;
     }
