@@ -168,6 +168,17 @@ body.authenticated .panel{width:100%;padding:26px}
 #view-mods .mod-card[data-convoy="Not compatible"]{border-left:3px solid #e58e8e}
 #view-mods .mod-card[data-archived="true"]{opacity:.8}
 #executive-nav[hidden],#overview-executive-link[hidden],#overview-download-link[hidden]{display:none!important}
+/* Official member convoy connection */
+#urf-convoy-card{margin:16px 0;border-color:#345d86;background:linear-gradient(120deg,#142c48,#0b192a)}
+#urf-convoy-card[hidden],#urf-convoy-settings[hidden],#urf-convoy-connect[hidden],#urf-convoy-join[hidden],#urf-convoy-form[hidden]{display:none!important}
+#urf-convoy-card h3{margin:0 0 7px}
+#urf-convoy-card .convoy-actions{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:12px 0}
+#urf-convoy-card .convoy-actions button,#urf-convoy-card .convoy-actions a{width:auto;margin:0}
+#urf-convoy-join{display:inline-block;background:#1764b4;color:#fff;font-weight:700;border-radius:7px;padding:12px 18px;text-decoration:none}
+#urf-convoy-join:hover{background:#2382df}
+#urf-convoy-id{width:min(100%,320px);font-family:monospace;letter-spacing:.04em;color:#fff}
+#urf-convoy-settings{margin-top:14px;border-top:1px solid #34516f;padding-top:12px}
+#urf-convoy-settings form{margin-top:10px}
 </style>
 <link rel="stylesheet" href="urf-modern.css?v=1">
 <style>
@@ -309,6 +320,30 @@ body.authenticated .panel{width:100%;padding:26px}
       <article class="overview-stat"><span class="overview-stat-icon">📅</span><small>NEXT COMPANY EVENT</small><strong id="overview-next-event">Loading events…</strong><span id="overview-next-event-meta" class="overview-stat-note"></span><button type="button" class="secondary" id="overview-events-link">VIEW EVENTS</button></article>
       <article class="overview-stat"><span class="overview-stat-icon">🏅</span><small>MEMBERSHIP</small><strong id="overview-member-tenure">Welcome to URF</strong><span id="overview-member-since" class="overview-stat-note">Member since: Not available</span><button type="button" class="secondary" id="overview-profile-link">MY PROFILE</button></article>
     </div>
+    <article id="urf-convoy-card" class="dash-card" hidden>
+      <h3>URF Official Convoy</h3>
+      <p class="muted">American Truck Simulator · SCS Convoy</p>
+      <p id="urf-convoy-message" class="muted" role="status" aria-live="polite">Checking connection details…</p>
+      <div id="urf-convoy-connect" hidden>
+        <label for="urf-convoy-id">Session Search ID</label>
+        <input id="urf-convoy-id" readonly>
+        <div class="convoy-actions">
+          <a id="urf-convoy-join" href="steam://run/270880" hidden>JOIN OFFICIAL CONVOY</a>
+          <button id="urf-convoy-copy" type="button" class="secondary">Copy Search ID</button>
+        </div>
+        <p class="muted">The Join button launches ATS through Steam and attempts to copy the ID. In ATS, open Convoys → Convoy Lobby, paste the ID into Search, select the URF session, and click Join Convoy. Enter the company password in-game if prompted.</p>
+        <p class="muted">This is not a live server-status check. Make sure your ATS version and company mods match.</p>
+      </div>
+      <div class="convoy-actions"><button id="urf-convoy-refresh" type="button" class="secondary">Refresh server details</button></div>
+      <div id="urf-convoy-settings" hidden>
+        <button id="urf-convoy-edit" class="secondary" type="button">Set official Convoy Search ID</button>
+        <form id="urf-convoy-form" hidden>
+          <label for="urf-convoy-input">New ATS Session Search ID</label>
+          <input id="urf-convoy-input" required inputmode="numeric" pattern="[0-9]{15,22}" maxlength="22" autocomplete="off" placeholder="Enter Search ID">
+          <div class="convoy-actions"><button id="urf-convoy-save" type="submit">Save server details</button><button id="urf-convoy-cancel" type="button" class="secondary">Cancel</button></div>
+        </form>
+      </div>
+    </article>
     <div class="overview-lower-grid">
       <article class="dash-card overview-announcement" id="overview-latest-announcement"><div class="overview-card-heading"><div><h3>Latest announcement</h3></div></div><div id="overview-announcement-content"><p class="muted">Loading the latest company announcement…</p></div><button type="button" class="secondary" id="overview-announcements-link">VIEW ALL ANNOUNCEMENTS</button></article>
       <article class="dash-card overview-actions"><h3>Quick actions</h3><button type="button" class="secondary" id="overview-executive-link" hidden>EXECUTIVE DASHBOARD</button><button type="button" class="secondary" id="overview-download-link" hidden>COMPANY DOWNLOADS</button><button type="button" class="secondary" id="overview-leave-link">REQUEST TIME OFF</button><button type="button" class="secondary" id="overview-promotion-link">REQUEST A PROMOTION</button><div class="overview-driver-details"><strong>YOUR COMPANY DETAILS</strong><p id="overview-department">Department: Not assigned</p><p id="overview-truck">Truck description: Not recorded</p><p id="overview-fleet-equipment" aria-live="polite">Fleet assignments: Checking…</p><p id="overview-driver-id">Driver ID: Not assigned</p></div></article>
@@ -924,7 +959,8 @@ body.authenticated .panel{width:100%;padding:26px}
 <script type="module">
 import { createFleetHub } from "./fleet-ui.js?v=2";
 import { createAwardsHub } from "./awards-ui.js?v=1";
-import { createModHub } from "./mod-ui.js?v=5";
+import { createModHub } from "./mod-ui.js?v=6";
+import { createConvoyHub } from "./convoy-ui.js?v=1";
 import { createExecutiveHub } from "./executive-ui.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
@@ -972,6 +1008,7 @@ const manageLeadership = httpsCallable(functions, "manageLeadership");
 const fleetHub = createFleetHub({ auth, manageLeadership });
 const awardsHub = createAwardsHub({ auth, manageLeadership });
 const modHub = createModHub({ auth, manageLeadership });
+const convoyHub = createConvoyHub({auth, manageLeadership});
 const executiveHub = createExecutiveHub({auth, db, doc, getDocFromServer, collection, query, where, getCountFromServer, manageLeadership});
 const linkTruckySteamId = httpsCallable(functions, "linkTruckySteamId");
 const driverApplication = httpsCallable(functions, "driverApplication");
@@ -3019,6 +3056,7 @@ dashboardItems.forEach(button => {
     if(target==="award-management" && !awardsHub.open()) return;
     if(target==="my-awards") awardsHub.loadMine();
     if(target==="applications") loadApplications();
+    if(target==="overview") convoyHub.refresh();
     dashboardItems.forEach(item => {
       item.classList.toggle("active", item === button);
       if (item === button) item.setAttribute("aria-current", "page");
@@ -3267,6 +3305,7 @@ onAuthStateChanged(auth, async (user) => {
   fleetHub.reset();
   awardsHub.reset();
   modHub.reset();
+  convoyHub.reset();
   executiveHub.reset();
   stopApplicationNotifications();
   // Reset the previous account's navigation before role permissions are loaded.
@@ -3337,6 +3376,7 @@ onAuthStateChanged(auth, async (user) => {
     fleetHub.loadMine(user.uid);
     awardsHub.loadMine(user.uid);
     modHub.authorize(user);
+    convoyHub.authorize(user);
     executiveHub.authorize(user, leadershipData);
     syncDashboardMenus();
     await setupTraining(user);
