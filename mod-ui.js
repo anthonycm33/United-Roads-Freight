@@ -3,13 +3,32 @@ export function createModHub({auth, manageLeadership}) {
   const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
   const status = message => { $("mod-status").textContent = message; };
   const call = async input => (await manageLeadership(input)).data;
-  let uid = "", generation = 0, sequence = 0, mods = [], history = [], scopes = [], edit = null, busy = false, loaded = false, companyFiles = [], downloading = new Set();
+  let uid = "", generation = 0, sequence = 0, mods = [], history = [], scopes = [], edit = null, busy = false, loaded = false;
+  // Link is configured through the existing authenticated mod catalog, never committed to GitHub.
+  const FOLDER_NAME = "URF Official Server Mods (Google Drive)";
+  const COMPANY_FILES = [
+    {name:"URF Official Fleet Pack",filename:"URF_Official_Fleet_Pack_V1.0.scs",version:"1.0",size:"5.9 MB"},
+    {name:"URF Recruitment Fleet 9001 / 91001",filename:"URF_Recruitment_Fleet_9001_91001_V0.3.scs",version:"0.3",size:"683 KB"},
+    {name:"URF Custom Floor Mats",filename:"URF_Custom_Floor_Mats.scs",version:"Not specified",size:"203 KB"},
+    {name:"URF Custom Truck Mudflaps",filename:"URF_Custom_Truck_Mudflaps.scs",version:"Not specified",size:"373 KB"},
+    {name:"URF Custom Trailer Mudflaps",filename:"URF_Custom_Trailer_Mudflaps.scs",version:"Not specified",size:"379 KB"}
+  ];
+  const isFolder = m => m.game === "ATS" && m.name === FOLDER_NAME;
+  function folderUrl(value) {
+    try {
+      const url = new URL(value);
+      if (url.protocol === "https:" && url.hostname === "drive.google.com" && !url.port && !url.username && !url.password
+        && /^\/drive\/folders\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) return url.href;
+    } catch (_) {}
+    return "";
+  }
+  const folderEntry = () => mods.filter(isFolder).sort((a,b)=>Number(a.archived)-Number(b.archived)||String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")))[0];
   const current = token => token === generation && !!uid && auth.currentUser?.uid === uid;
   const field = name => $("mod-form").elements.namedItem(name);
   const keys = ["name","game","requirement","version","gameVersion","convoy","downloadUrl","loadOrder","instructions","description","changeNote"];
   function closeEditor() { edit = null; $("mod-form").reset(); $("mod-editor").hidden = true; }
   function reset() {
-    generation++; sequence++; uid = ""; mods = []; history = []; scopes = []; busy = false; loaded = false; companyFiles = []; downloading = new Set(); $("company-file-section").hidden = true; $("company-file-list").replaceChildren();
+    generation++; sequence++; uid = ""; mods = []; history = []; scopes = []; busy = false; loaded = false; $("company-file-section").hidden = true; $("company-file-list").replaceChildren(); $("company-folder-actions").replaceChildren();
     $("mod-nav").hidden = true; $("overview-download-link").hidden = true; $("mod-archive-filter-label").hidden = true; $("mod-add").hidden = true; $("mod-add").disabled = true; $("mod-refresh").disabled = false;
     $("mod-list").replaceChildren(); $("mod-history").replaceChildren(); $("mod-game").value = "ATS"; $("mod-requirement").value = ""; $("mod-search").value = ""; $("mod-convoy-filter").value = ""; $("mod-archive-filter").value = "active"; $("mod-match-count").textContent = ""; for (const id of ["mod-total","mod-required-total","mod-optional-total","mod-tested-total"]) $(id).textContent = "—";
     closeEditor(); for (const b of $("mod-form").querySelectorAll("button")) b.disabled = false; status("");
@@ -23,38 +42,39 @@ export function createModHub({auth, manageLeadership}) {
     node.addEventListener("click", action); return node;
   }
   function date(value) { return value ? new Date(value).toLocaleDateString() : "Date unavailable"; }
-  async function downloadCompanyFile(item, button) {
-    const token = generation;
-    if (!current(token) || downloading.has(item.id)) return;
-    downloading.add(item.id); button.disabled = true; button.textContent = "Preparing…";
-    status("Preparing "+item.name+"…");
-    try {
-      const data = await call({operation:"modsCompanyDownload",id:item.id});
-      if (!current(token)) return;
-      if (data.filename !== item.filename || typeof data.content !== "string") throw Error("Invalid download response.");
-      const decoded = atob(data.content), bytes = Uint8Array.from(decoded,c=>c.charCodeAt(0));
-      if (bytes.length !== item.size) throw Error("Download size mismatch.");
-      const url = URL.createObjectURL(new Blob([bytes],{type:"application/octet-stream"}));
-      const link = el("a"); link.href=url; link.download=item.filename; document.body.append(link); link.click(); link.remove();
-      setTimeout(()=>URL.revokeObjectURL(url),60000);
-      status("Download prepared: "+item.filename);
-    } catch(error) { if(current(token)) status(error?.message||"Unable to download. Contact Operations."); }
-    finally { if(current(token)) {downloading.delete(item.id); render();} }
+  function editFolder() {
+    if (!loaded || busy || !scopes.includes("ATS") || !current(generation)) return;
+    const existing = folderEntry();
+    const input = window.prompt("Enter the URF Google Drive folder sharing link. Keep the folder restricted in Google Drive and grant access to approved drivers.", existing?.downloadUrl || "");
+    if (input === null) return;
+    const url = folderUrl(input.trim());
+    if (!url) { status("Enter a valid https://drive.google.com/drive/folders/… link."); return; }
+    // Internal catalog record; excluded from individual mod requirements/load-order counts.
+    const mod = {name:FOLDER_NAME,game:"ATS",requirement:"Optional",version:"Folder",gameVersion:"Not applicable",convoy:"Not tested",downloadUrl:url,loadOrder:9999,
+      instructions:"Open the shared Drive folder and select the approved .scs files. Google Drive controls file access.",description:"Official company file folder (not a load-order item).",changeNote:"Updated official ATS company download folder."};
+    mutate({operation:"modsSave",...(existing?{id:existing.id,revision:existing.revision}:{}),mod});
   }
   function renderCompanyFiles(game,search) {
-    $("company-file-section").hidden = game !== "ATS" || !loaded || !companyFiles.length;
-    const rows = companyFiles.filter(item=>!search || [item.name,item.filename,item.version].some(x=>String(x||"").toLowerCase().includes(search)));
+    const section = $("company-file-section"), actions = $("company-folder-actions");
+    section.hidden = game !== "ATS" || !loaded;
+    actions.replaceChildren();
+    if (section.hidden) { $("company-file-list").replaceChildren(); return; }
+    const folder = folderEntry(), url = folder && !folder.archived ? folderUrl(folder.downloadUrl) : "";
+    if (url) {
+      const link = el("a","Open Google Drive — all five mods ↗","mod-download");
+      link.href=url; link.target="_blank"; link.rel="noopener noreferrer"; actions.append(link);
+    } else actions.append(el("p","The company download folder has not been configured. Contact Operations.","muted"));
+    if (scopes.includes("ATS")) {
+      actions.append(button(url?"Change folder link":"Set Google Drive folder link",editFolder));
+      if (folder && !folder.archived) actions.append(button("Archive folder link",()=>archive(folder)));
+    }
+    const rows = COMPANY_FILES.filter(item=>!search || [item.name,item.filename,item.version].some(x=>String(x||"").toLowerCase().includes(search)));
     const cards = rows.map(item=>{
       const card=el("article",null,"mod-card");
       card.append(el("h3",item.name),el("p",item.filename,"muted"));
       const meta=el("div",null,"mod-meta");
-      for(const value of ["Version "+item.version,(item.size/1048576).toFixed(2)+" MiB",item.status,"Convoy not verified"]) meta.append(el("span",value));
+      for (const value of ["Version "+item.version,item.size,"Convoy status not verified"]) meta.append(el("span",value));
       card.append(meta);
-      const actions=el("div",null,"mod-actions");
-      const download=button(downloading.has(item.id)?"Preparing…":"Download private file",()=>downloadCompanyFile(item,download));
-      download.disabled=item.status!=="Ready"||downloading.has(item.id);
-      actions.append(download);card.append(actions);
-      if(item.status!=="Ready") card.append(el("p","Contact Operations to make this file available.","muted"));
       return card;
     });
     $("company-file-list").replaceChildren(...(cards.length?cards:[el("p","No company files match your search.","muted")]));
@@ -67,10 +87,10 @@ export function createModHub({auth, manageLeadership}) {
     if (!manageable) $("mod-archive-filter").value = "active";
     const search = $("mod-search").value.trim().toLowerCase(), convoy = $("mod-convoy-filter").value, archive = $("mod-archive-filter").value;
     renderCompanyFiles(game,search);
-    const published = mods.filter(m => m.game === game && !m.archived);
+    const published = mods.filter(m => m.game === game && !m.archived && !isFolder(m));
     const counts = {"mod-total":published.length,"mod-required-total":published.filter(m=>m.requirement==="Required").length,"mod-optional-total":published.filter(m=>m.requirement==="Optional").length,"mod-tested-total":published.filter(m=>m.convoy==="Tested compatible").length};
     for (const [id,value] of Object.entries(counts)) $(id).textContent = loaded ? String(value) : "—";
-    const rows = mods.filter(m => m.game === game && (!requirement || m.requirement === requirement) && (!convoy || m.convoy === convoy)
+    const rows = mods.filter(m => !isFolder(m) && m.game === game && (!requirement || m.requirement === requirement) && (!convoy || m.convoy === convoy)
       && (archive === "all" || (archive === "archived" ? m.archived : !m.archived))
       && (!search || [m.name,m.description,m.version,m.gameVersion].some(value=>String(value||"").toLowerCase().includes(search))))
       .sort((a,b) => a.archived-b.archived || a.loadOrder-b.loadOrder || a.name.localeCompare(b.name));
@@ -113,10 +133,10 @@ export function createModHub({auth, manageLeadership}) {
     try {
       const data = await call({operation:"modsList"});
       if (!current(token) || seq !== sequence) return;
-      mods = data.mods || []; history = data.history || []; scopes = data.scopes || []; companyFiles = data.companyFiles || []; loaded = true; render(); status("");
+      mods = data.mods || []; history = data.history || []; scopes = data.scopes || []; loaded = true; render(); status("");
     } catch (error) {
       if (!current(token) || seq !== sequence) return;
-      mods = []; history = []; scopes = []; companyFiles = []; loaded = false; closeEditor(); render();
+      mods = []; history = []; scopes = []; loaded = false; closeEditor(); render();
       status(error?.code === "functions/permission-denied" ? "Approved URF membership is required." : "Mod Center unavailable. Please refresh or contact leadership.");
     } finally { if (current(token) && seq === sequence) $("mod-refresh").disabled = false; }
   }
