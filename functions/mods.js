@@ -1,7 +1,8 @@
 "use strict";
 
 // All catalog access goes through manageLeadership; client Firestore access is denied.
-const MOD_OPERATIONS = new Set(["modsList", "modsSave", "modsArchive"]);
+const MOD_OPERATIONS = new Set(["modsList", "modsSave", "modsArchive", "modsCompanyDownload"]);
+const { companyFileList, downloadCompanyFile } = require("./companyDownloads");
 const GAMES = ["ATS", "ETS2"];
 const CATALOG = "officialMods";
 const HISTORY = "officialModHistory";
@@ -57,16 +58,18 @@ async function handleModOperation(request, {db, FieldValue, HttpsError}) {
   }
   const scopes = modScopes(leader.exists ? leader.data() : {});
   if (input.operation === "modsList") {
-    const [catalog, history] = await Promise.all([
+    const [catalog, history, companyFiles] = await Promise.all([
       db.collection(CATALOG).get(),
-      db.collection(HISTORY).orderBy("createdAt", "desc").limit(100).get()
+      db.collection(HISTORY).orderBy("createdAt", "desc").limit(100).get(),
+      companyFileList()
     ]);
-    return {scopes, mods: catalog.docs.map(catalogRow).filter(m => !m.archived || scopes.includes(m.game)),
+    return {scopes, companyFiles, mods: catalog.docs.map(catalogRow).filter(m => !m.archived || scopes.includes(m.game)),
       history: history.docs.map(doc => {
         const {name, game, version, previousVersion, action, note, actorName, createdAt} = doc.data();
         return {id:doc.id, name, game, version, previousVersion, action, note, actorName, createdAt:iso(createdAt)};
       })};
   }
+  if (input.operation === "modsCompanyDownload") return downloadCompanyFile(input.id, HttpsError);
   if (!scopes.length) fail("permission-denied", "Only authorized operations and executive leadership may manage mods.");
   if (!["modsSave", "modsArchive"].includes(input.operation)) fail("invalid-argument", "Unknown mod operation.");
   const create = input.operation === "modsSave" && !input.id;
