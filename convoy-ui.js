@@ -10,7 +10,7 @@ export function createConvoyHub({auth, manageLeadership}) {
   const setControls=()=>{
     const id=entry&&!entry.archived&&validId(entry.description)?entry.description.trim():"";
     $("urf-convoy-id").value=id;
-    $("overview-convoy-join").hidden=!uid;
+    const overviewButton=$("overview-convoy-join");if(overviewButton)overviewButton.hidden=!uid;
     $("urf-convoy-connect").hidden=!id;
     $("urf-convoy-join").hidden=!id;
     $("urf-convoy-settings").hidden=!ready||!scopes.includes("ATS");
@@ -81,7 +81,7 @@ export function createConvoyHub({auth, manageLeadership}) {
     // A real link handles launch; clipboard is best-effort and the ID remains visible as fallback.
     copy();
   });
-  $("overview-convoy-join").addEventListener("click",event=>{
+  $("overview-convoy-join")?.addEventListener("click",event=>{
     if(!current(generation)){event.preventDefault();return;}
     if(!entry||entry.archived||!validId(entry.description)){
       event.preventDefault();
