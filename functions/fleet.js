@@ -12,6 +12,22 @@ const AUDIT = "fleetAssignmentHistory";
 const VEHICLE_MODEL = "2025 Kenworth T680 Next Gen · 76-inch sleeper";
 const TRAILER_MODEL = "SCS 53-foot dry van";
 
+// Official paint-job catalog approved for the URF ATS fleet. Existing unit
+// numbers outside these ranges remain registered as separate equipment.
+const OFFICIAL_FLEET = Object.freeze([
+  { type: "Truck", first: 2281, last: 2315, family: "T680 NG", model: VEHICLE_MODEL },
+  { type: "Truck", first: 2316, last: 2350, family: "Cascadia", model: "Freightliner Cascadia" },
+  { type: "Truck", first: 2351, last: 2360, family: "W900 Studio", model: "Kenworth W900 · 86-inch Studio sleeper" },
+  { type: "Truck", first: 2361, last: 2370, family: "W900 Flat Roof", model: "Kenworth W900 · 72-inch Flat Roof sleeper" },
+  { type: "Trailer", first: 81100, last: 81189, family: "53-foot dry van", model: TRAILER_MODEL }
+]);
+
+function officialFleetInfo(type, number) {
+  const n = Number(number);
+  if (!Number.isSafeInteger(n) || String(n) !== String(number)) return null;
+  return OFFICIAL_FLEET.find(row => row.type === type && n >= row.first && n <= row.last) || null;
+}
+
 function fleetAccess(record) {
   const role = typeof record?.role === "string" ? record.role : "";
   return {
@@ -24,7 +40,7 @@ function assetKey(type, number) { return type.toLowerCase() + "-" + number; }
 function makeSeed(type, number, group, referenceOperator = "") {
   return Object.freeze({
     id: assetKey(type, number), type, number, group,
-    model: type === "Truck" ? VEHICLE_MODEL : TRAILER_MODEL,
+    model: officialFleetInfo(type, number)?.model || (type === "Truck" ? VEHICLE_MODEL : TRAILER_MODEL),
     status: referenceOperator ? "Assigned" : group === "Recruitment" ? "Testing" : "Available",
     referenceOperator, assignedDriverDocId: "", assignedDriverUid: "", assignedName: "", assignedDriverNumber: "",
     notes: group === "Recruitment" ? "Recruitment paint-job test; confirm ready before assignment." : "",
@@ -47,6 +63,14 @@ const SEEDS = new Map();
 for (const [truck, trailer, name] of ROSTER) {
   for (const row of [makeSeed("Truck", truck, "Company", name), makeSeed("Trailer", trailer, "Company", name)]) {
     SEEDS.set(row.id, row);
+  }
+}
+// Existing roster entries take precedence; no stored assignments, notes or
+// status history are overwritten. Newly registered official units are unassigned.
+for (const range of OFFICIAL_FLEET) {
+  for (let n = range.first; n <= range.last; n++) {
+    const row = makeSeed(range.type, String(n), "Company");
+    if (!SEEDS.has(row.id)) SEEDS.set(row.id, row);
   }
 }
 for (const row of [makeSeed("Truck", "9001", "Recruitment"), makeSeed("Trailer", "91001", "Recruitment")]) SEEDS.set(row.id, row);
@@ -80,9 +104,12 @@ function currentAsset(id, source) {
 function publicAsset(asset, canManage, directory) {
   const member = directory.get(asset.assignedDriverDocId);
   const isCurrentMember = !!member && member.uid === asset.assignedDriverUid;
+  const official = officialFleetInfo(asset.type, asset.number);
   return {
     id: asset.id, type: asset.type, number: asset.number, group: asset.group,
     model: asset.model, status: asset.status, notes: asset.notes,
+    officialFamily: official?.family || "",
+    officialModel: official?.model || "",
     operator: (isCurrentMember ? member.name : asset.assignedName) || asset.referenceOperator || "",
     driverNumber: isCurrentMember ? member.driverNumber : asset.assignedDriverNumber || "",
     needsLink: asset.status === "Assigned" && !asset.assignedDriverUid,

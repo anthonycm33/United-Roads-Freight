@@ -13,6 +13,20 @@ export function createFleetHub({ auth, manageLeadership }) {
   const errorMessage = error => error?.message || "Unable to complete the request. Please try again.";
   let generation = 0, listSeq = 0, mySeq = 0, leadershipUid = "", canManage = false, busy = false, editing = null;
   let assets = [], drivers = [], history = [];
+  // During a rolling deployment, older callable responses do not yet include
+  // officialFamily. Classify only records actually returned by the server.
+  const familyOf = a => {
+    if (typeof a.officialFamily === "string") return a.officialFamily;
+    const n = Number(a.number);
+    if (!Number.isSafeInteger(n) || String(n) !== String(a.number)) return "";
+    if (a.type === "Trailer" && n >= 81100 && n <= 81189) return "53-foot dry van";
+    if (a.type !== "Truck") return "";
+    if (n >= 2281 && n <= 2315) return "T680 NG";
+    if (n >= 2316 && n <= 2350) return "Cascadia";
+    if (n >= 2351 && n <= 2360) return "W900 Studio";
+    if (n >= 2361 && n <= 2370) return "W900 Flat Roof";
+    return "";
+  };
   const isCurrent = (token, uid) => token === generation && auth.currentUser?.uid === uid;
   const isLeader = () => !!leadershipUid && auth.currentUser?.uid === leadershipUid;
   function closeForms() {
@@ -36,7 +50,7 @@ export function createFleetHub({ auth, manageLeadership }) {
     $("fleet-add-open").hidden = true;
     $("fleet-action-heading").hidden = true;
     for (const id of ["fleet-summary", "fleet-inventory", "fleet-history", "fleet-edit-driver"]) $(id).replaceChildren();
-    for (const id of ["fleet-search", "fleet-type-filter", "fleet-status-filter"]) $(id).value = "";
+    for (const id of ["fleet-search", "fleet-type-filter", "fleet-family-filter", "fleet-status-filter"]) $(id).value = "";
     text("fleet-access", ""); status("");
     text("fleet-my-trucks", "Checking…"); text("fleet-my-trailers", "Checking…");
     text("overview-fleet-equipment", "Fleet assignments: Checking…");
@@ -48,11 +62,14 @@ export function createFleetHub({ auth, manageLeadership }) {
     $("fleet-nav").style.display = leadershipUid ? "inline-block" : "none";
   }
   function renderSummary() {
+    const official = assets.filter(a => !!familyOf(a));
     const counts = [
-      ["Total Trucks", assets.filter(a => a.type === "Truck").length],
-      ["Total Trailers", assets.filter(a => a.type === "Trailer").length],
-      ["Available Trucks", assets.filter(a => a.type === "Truck" && a.status === "Available").length],
-      ["Available Trailers", assets.filter(a => a.type === "Trailer" && a.status === "Available").length]
+      ["Official trucks", official.filter(a => a.type === "Truck").length],
+      ["Official trailers", official.filter(a => a.type === "Trailer").length],
+      ["Available official trucks", official.filter(a => a.type === "Truck" && a.status === "Available").length],
+      ["Available official trailers", official.filter(a => a.type === "Trailer" && a.status === "Available").length],
+      ["Assigned equipment", assets.filter(a => a.status === "Assigned").length],
+      ["Other registered units", assets.length - official.length]
     ];
     $("fleet-summary").replaceChildren(...counts.map(([label, count]) => {
       const card = node("div", null, "fleet-metric");
@@ -64,8 +81,10 @@ export function createFleetHub({ auth, manageLeadership }) {
     const query = $("fleet-search").value.trim().toLowerCase();
     const type = $("fleet-type-filter").value;
     const filter = $("fleet-status-filter").value;
+    const family = $("fleet-family-filter").value;
     const filtered = assets.filter(a => (!type || a.type === type) && (!filter || a.status === filter) &&
-      [a.number, a.operator, a.driverNumber, a.group, a.model, a.notes].some(value => String(value || "").toLowerCase().includes(query)));
+      (!family || (family === "other" ? !familyOf(a) : familyOf(a) === family)) &&
+      [a.number, a.operator, a.driverNumber, a.group, a.model, a.officialModel, familyOf(a), a.notes].some(value => String(value || "").toLowerCase().includes(query)));
     const body = $("fleet-inventory");
     body.replaceChildren();
     $("fleet-action-heading").hidden = !canManage;
@@ -76,7 +95,10 @@ export function createFleetHub({ auth, manageLeadership }) {
     for (const a of filtered) {
       const row = node("tr");
       const unit = node("td"); unit.append(node("strong", a.number), node("small", a.type));
-      const model = node("td", a.group); model.append(node("small", a.model));
+      const family = familyOf(a);
+      const model = node("td", a.group + (family ? " · Official" : " · Other"));
+      model.append(node("small", a.officialModel || a.model));
+      if (a.officialModel && a.model && a.model !== a.officialModel) model.append(node("small", "Registered: " + a.model));
       const state = node("td"); const label = node("span", a.status, "fleet-state"); label.dataset.status = a.status; state.append(label);
       const operator = node("td", a.operator || "—");
       if (a.driverNumber) operator.append(node("small", "Driver " + a.driverNumber));
@@ -188,7 +210,7 @@ export function createFleetHub({ auth, manageLeadership }) {
       text("overview-fleet-equipment", "Fleet assignments: Unable to load");
     }
   }
-  for (const id of ["fleet-search", "fleet-type-filter", "fleet-status-filter"]) $(id).addEventListener("input", renderList);
+  for (const id of ["fleet-search", "fleet-type-filter", "fleet-family-filter", "fleet-status-filter"]) $(id).addEventListener("input", renderList);
   $("fleet-refresh").addEventListener("click", () => { if (!busy) load(); });
   $("fleet-edit-status").addEventListener("change", updateDriverField);
   $("fleet-edit-cancel").addEventListener("click", closeForms);

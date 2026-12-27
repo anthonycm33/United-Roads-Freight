@@ -34,13 +34,13 @@ function fixture() {
 const update = (id,revision,status,driverDocId="",notes="")=>({id,revision,status,driverDocId,notes});
 test("seed roster, authenticated access, and read-only leadership",async()=>{
   const {call}=fixture();
-  assert.equal(SEEDS.size,24);
+  assert.equal(SEEDS.size,183);
   await assert.rejects(call(null,"fleetList"),{code:"unauthenticated"});
   await assert.rejects(call("user-a","fleetList"),{code:"permission-denied"});
   const admin=await call("exec","fleetList");
-  assert.equal(admin.assets.length,24); assert.equal(admin.drivers.length,2);
+  assert.equal(admin.assets.length,183); assert.equal(admin.drivers.length,2);
   assert.equal(admin.assets.filter(a=>a.status==="Assigned").length,8);
-  assert.equal(admin.assets.filter(a=>a.status==="Available").length,14);
+  assert.equal(admin.assets.filter(a=>a.status==="Available").length,173);
   assert.equal(admin.assets.filter(a=>a.status==="Testing").length,2);
   assert.equal(admin.assets.find(a=>a.id==="truck-2287").operator,"Anthony M");
   assert.equal(admin.assets.find(a=>a.id==="truck-2287").needsLink,true);
@@ -81,5 +81,36 @@ test("add custom unit, validate fields and reject duplicate seed number",async()
   await assert.rejects(call("exec","fleetAdd",{...payload,number:"9999",status:"Assigned"}),{code:"invalid-argument"});
   await call("fleet","fleetAdd",{...payload,number:"9999"});
   await assert.rejects(call("exec","fleetAdd",{...payload,number:"9999"}),{code:"already-exists"});
-  assert.equal((await call("exec","fleetList")).assets.length,25);
+  assert.equal((await call("exec","fleetList")).assets.length,184);
+});
+
+test("approved 90-truck and 90-trailer fleet, distinct legacy records, and existing assignment preservation",async()=>{
+  const {call,rows}=fixture();
+  const before=rows.size;
+  const {assets}=await call("exec","fleetList");
+  const official=assets.filter(a=>a.officialFamily);
+  assert.equal(official.filter(a=>a.type==="Truck").length,90);
+  assert.equal(official.filter(a=>a.type==="Trailer").length,90);
+  for (const [family,total] of [["T680 NG",35],["Cascadia",35],["W900 Studio",10],["W900 Flat Roof",10],["53-foot dry van",90]]) {
+    assert.equal(official.filter(a=>a.officialFamily===family).length,total);
+  }
+  for (let n=2281;n<=2370;n++) assert.ok(official.some(a=>a.id==="truck-"+n));
+  for (let n=81100;n<=81189;n++) assert.ok(official.some(a=>a.id==="trailer-"+n));
+  assert.equal(assets.find(a=>a.id==="truck-8793").operator,"AngryPatriot");
+  assert.equal(assets.find(a=>a.id==="truck-8793").officialFamily,"");
+  assert.equal(assets.find(a=>a.id==="truck-9001").status,"Testing");
+  assert.equal(rows.size,before); // Viewing the seed catalog must not create/overwrite docs.
+  const existing={...SEEDS.get("truck-2351"),model:"Existing managed configuration",status:"Maintenance",notes:"Manager notes",revision:4};
+  rows.set("fleetAssets/truck-2351",existing);
+  const refreshed=(await call("exec","fleetList")).assets.find(a=>a.id==="truck-2351");
+  assert.equal(refreshed.status,"Maintenance");
+  assert.equal(refreshed.model,"Existing managed configuration");
+  assert.equal(refreshed.officialModel,"Kenworth W900 · 86-inch Studio sleeper");
+  assert.equal(refreshed.notes,"Manager notes");
+  assert.equal(refreshed.revision,4);
+  assert.deepEqual(rows.get("fleetAssets/truck-2351"),existing);
+  await call("exec","fleetUpdate",update("truck-2370",0,"Assigned","driver-a"));
+  await call("exec","fleetUpdate",update("trailer-81189",0,"Assigned","driver-a"));
+  assert.deepEqual((await call("user-a","fleetMine")).units.map(a=>a.number).sort(),["2370","81189"]);
+  await assert.rejects(call("exec","fleetAdd",{type:"Truck",number:"2360",group:"Company",status:"Available",model:"W900"}),{code:"already-exists"});
 });

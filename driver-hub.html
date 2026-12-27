@@ -730,13 +730,14 @@ body.authenticated .panel{width:100%;padding:26px}
     </section>
     <section id="view-fleet" class="dash-section">
       <h2>Fleet Management</h2>
-      <p class="muted">Track equipment by unit number, current operator and service status.</p>
+      <p class="muted">Track the official ATS fleet and other registered equipment by model, unit number, operator and status. Official fleet totals include all catalog units; availability is shown separately.</p>
       <p id="fleet-access" class="muted"></p>
       <div class="fleet-grid" id="fleet-summary" aria-label="Fleet totals"></div>
       <div class="dash-card fleet-panel">
         <div class="fleet-toolbar">
           <div><label for="fleet-search">Search fleet</label><input id="fleet-search" type="search" placeholder="Unit number, operator or model"></div>
           <div><label for="fleet-type-filter">Equipment</label><select id="fleet-type-filter"><option value="">All equipment</option><option>Truck</option><option>Trailer</option></select></div>
+          <div><label for="fleet-family-filter">Fleet model</label><select id="fleet-family-filter"><option value="">All models</option><option>T680 NG</option><option>Cascadia</option><option>W900 Studio</option><option>W900 Flat Roof</option><option>53-foot dry van</option><option value="other">Other / legacy equipment</option></select></div>
           <div><label for="fleet-status-filter">Status</label><select id="fleet-status-filter"><option value="">All statuses</option><option>Assigned</option><option>Available</option><option>Reserved</option><option>Maintenance</option><option>Testing</option><option>Retired</option></select></div>
           <button id="fleet-refresh" class="secondary" type="button">Refresh</button>
           <button id="fleet-add-open" type="button" hidden>Add unit</button>
@@ -1027,7 +1028,7 @@ body.authenticated .panel{width:100%;padding:26px}
 </main>
 <footer class="foot">United Roads Freight · United in Strength. Driven by Reliability. Delivered with Excellence.</footer>
 <script type="module">
-import { createFleetHub } from "./fleet-ui.js?v=2";
+import { createFleetHub } from "./fleet-ui.js?v=3";
 import { createAwardsHub } from "./awards-ui.js?v=1";
 import { createModHub } from "./mod-ui.js?v=6";
 import { createConvoyHub } from "./convoy-ui.js?v=2";
