@@ -10,6 +10,7 @@ export function createConvoyHub({auth, manageLeadership}) {
   const setControls=()=>{
     const id=entry&&!entry.archived&&validId(entry.description)?entry.description.trim():"";
     $("urf-convoy-id").value=id;
+    $("overview-convoy-join").hidden=!uid;
     $("urf-convoy-connect").hidden=!id;
     $("urf-convoy-join").hidden=!id;
     $("urf-convoy-settings").hidden=!ready||!scopes.includes("ATS");
@@ -26,7 +27,7 @@ export function createConvoyHub({auth, manageLeadership}) {
   }
   function authorize(user){
     if(!user?.uid||auth.currentUser?.uid!==user.uid)return;
-    uid=user.uid;$("urf-convoy-card").hidden=false;refresh();
+    uid=user.uid;$("urf-convoy-card").hidden=false;setControls();refresh();
   }
   async function refresh(){
     if(!uid||auth.currentUser?.uid!==uid||busy)return;
@@ -79,6 +80,22 @@ export function createConvoyHub({auth, manageLeadership}) {
     if(!current(generation)||!entry||entry.archived||!validId(entry.description)){event.preventDefault();return;}
     // A real link handles launch; clipboard is best-effort and the ID remains visible as fallback.
     copy();
+  });
+  $("overview-convoy-join").addEventListener("click",event=>{
+    if(!current(generation)){event.preventDefault();return;}
+    if(!entry||entry.archived||!validId(entry.description)){
+      event.preventDefault();
+      document.querySelector('.dashboard-nav [data-view="convoys"]')?.click();
+      return;
+    }
+    // Keep the overview minimal; display connection details only if clipboard fails.
+    const token=generation;
+    copy().then(ok=>{
+      if(!ok&&current(token)){
+        document.querySelector('.dashboard-nav [data-view="convoys"]')?.click();
+        $("urf-convoy-id").focus();$("urf-convoy-id").select();
+      }
+    });
   });
   $("urf-convoy-copy").addEventListener("click",copy);
   $("urf-convoy-refresh").addEventListener("click",refresh);
