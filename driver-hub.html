@@ -224,6 +224,15 @@ body.authenticated .panel{width:100%;padding:26px}
 .training-disclosure-body label{margin-top:10px}
 .training-disclosure-body textarea,.training-disclosure-body select,.training-disclosure-body input{max-width:100%}
 @media(max-width:600px){.training-disclosure>summary{padding:12px;flex-wrap:wrap;gap:7px}.training-disclosure-title{flex:1 1 65%}.training-disclosure-note{flex:1;text-align:left;order:2}.training-disclosure>summary::after{margin-left:auto;order:1}.training-disclosure-body{padding:10px}}
+
+.training-record-with-action{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px;min-width:0}
+.training-record-action{display:flex;flex-direction:column;align-items:stretch;gap:4px;max-width:230px}
+.training-record-action .training-delete-record{margin:7px 0 0;padding:12px 14px;border-color:#a54e58;color:#ffb4b9;background:#321b26;font-weight:700;white-space:normal}
+.training-record-action .training-delete-record:hover{background:#542936;border-color:#df7581;color:white}
+.training-record-action .status{margin:0;overflow-wrap:anywhere;font-size:.83rem}
+.training-record-action .status:empty{display:none}
+.training-disclosure-body>.training-record-with-action+.training-record-with-action,.training-disclosure-body>.training-record-with-action+.training-disclosure,.training-disclosure-body>.training-disclosure+.training-record-with-action{margin-top:10px}
+@media(max-width:700px){.training-record-with-action{grid-template-columns:minmax(0,1fr);gap:5px}.training-record-action{max-width:none;align-items:flex-end}.training-record-action .training-delete-record{margin:0;width:auto}}
 </style>
 <link rel="stylesheet" href="urf-modern.css?v=1">
 <style>
@@ -1916,12 +1925,11 @@ function makeTrainingCard(record, recordId, canEdit, openKeys = new Set(), multi
     clearancePanel.summaryNote.textContent = hasRequirements ? "Ready for approval" : "Requirements incomplete";
     card.appendChild(clearancePanel.details);
     if (trainingPassed && orientationDaysComplete && record.driverUid) {
-      const cleanup = task("cleanup","Delete completed training record");
-      const explanation = document.createElement("p");
-      explanation.className="muted";
-      explanation.textContent="For completed records remaining after final orientation approval. Deletes only this record, not the driver profile or account.";
+      const wrapper=document.createElement("div");wrapper.className="training-record-with-action";
+      const actions=document.createElement("div");actions.className="training-record-action";
+      wrapper.append(recordPanel.details,actions);
       const remove = document.createElement("button");
-      remove.type="button";remove.className="secondary";remove.textContent="DELETE COMPLETED RECORD";
+      remove.type="button";remove.className="secondary training-delete-record";remove.textContent="Delete completed record";
       const message = document.createElement("p");message.className="status";message.setAttribute("role","status");
       const actorUid=currentUser?.uid;
       remove.addEventListener("click",async()=>{
@@ -1934,9 +1942,9 @@ function makeTrainingCard(record, recordId, canEdit, openKeys = new Set(), multi
         }catch(error){
           console.error("Completed training cleanup failed:",error);
           message.textContent=error.message||"Could not delete training record. Check permissions.";
-        }finally{remove.disabled=false;remove.textContent="DELETE COMPLETED RECORD";}
+        }finally{remove.disabled=false;remove.textContent="Delete completed record";}
       });
-      cleanup.body.append(explanation,remove,message);card.appendChild(cleanup.details);
+      actions.append(remove,message);return wrapper;
     }
   }
 
