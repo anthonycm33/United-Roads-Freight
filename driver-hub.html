@@ -571,7 +571,7 @@ body.authenticated .panel{width:100%;padding:26px}
       <h2>Company Download Center</h2>
       <p class="muted">Approved URF members only. Find official fleet packs, Convoy mods, accessories and terminals when published.</p>
       <div class="download-summary" aria-label="Selected game download summary">
-        <article class="download-metric"><small>Published downloads</small><strong id="mod-total">—</strong></article>
+        <article class="download-metric"><small>Published catalog mods</small><strong id="mod-total">—</strong></article>
         <article class="download-metric"><small>Required</small><strong id="mod-required-total">—</strong></article>
         <article class="download-metric"><small>Optional</small><strong id="mod-optional-total">—</strong></article>
         <article class="download-metric"><small>Convoy tested</small><strong id="mod-tested-total">—</strong></article>
@@ -608,7 +608,8 @@ body.authenticated .panel{width:100%;padding:26px}
       </div>
       <div id="company-file-section" hidden>
           <h3>URF company files</h3>
-          <p class="muted">Private ATS files are delivered through your signed-in URF account. Server load order and required/optional status are not yet verified for these files.</p>
+          <p class="muted">The official ATS company files are hosted in Google Drive. Download access depends on the sharing permissions set in Drive. Server load order and required/optional status are not yet verified for these files.</p>
+          <div id="company-folder-actions" class="mod-actions"></div>
           <div id="company-file-list" class="mod-grid"></div>
         </div>
         <h3>Approved mods &amp; load order</h3>
@@ -923,7 +924,7 @@ body.authenticated .panel{width:100%;padding:26px}
 <script type="module">
 import { createFleetHub } from "./fleet-ui.js?v=2";
 import { createAwardsHub } from "./awards-ui.js?v=1";
-import { createModHub } from "./mod-ui.js?v=3";
+import { createModHub } from "./mod-ui.js?v=4";
 import { createExecutiveHub } from "./executive-ui.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
