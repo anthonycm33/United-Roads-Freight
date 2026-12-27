@@ -1552,6 +1552,43 @@ async function deleteCompletedTrainingRecord(recordId, driverUid, actorUid) {
     transaction.delete(recordRef);
   });
 }
+function orientationRequirements(record) {
+  return [
+    ["Training status: Passed",["passed","completed"].includes(String(record.status||record.trainingOutcome||record.outcome||"").trim().toLowerCase())],
+    ["Seven training days completed",Array.isArray(record.dayChecks)&&record.dayChecks.length>=7&&record.dayChecks.slice(0,7).every(Boolean)],
+    ["Road test: Passed (80/100 or higher)",String(record.roadTest?.result||"").trim().toUpperCase()==="PASSED"&&Number(record.roadTest?.total)>=80],
+    ["Supervisor approval: Approved",String(record.roadTest?.approvalStatus||"").trim().toUpperCase()==="APPROVED"]
+  ];
+}
+async function fastTrackOrientation(recordId,driverUid,actorUid,reason,expectedWaivers) {
+  const authorized=()=>!!actorUid&&auth.currentUser?.uid===actorUid&&currentUser?.uid===actorUid&&trainingIsExecutive;
+  reason=String(reason||"").trim();
+  if(!authorized()||!driverUid)throw new Error("Executive authorization is required.");
+  if(!reason||reason.length>500)throw new Error("Enter a reason of up to 500 characters.");
+  const profiles=await getDocsFromServer(query(collection(db,"drivers"),where("authUid","==",driverUid)));
+  if(profiles.size!==1)throw new Error("A unique driver profile could not be verified.");
+  const profileRef=profiles.docs[0].ref;
+  const recordRef=doc(db,"trainingRecords",recordId);
+  return runTransaction(db,async transaction=>{
+    if(!authorized())throw new Error("Your session changed. Please sign in again.");
+    const [leader,profile,record]=await Promise.all([transaction.get(doc(db,"leadership",actorUid)),transaction.get(profileRef),transaction.get(recordRef)]);
+    if(!leader.exists()||!["admin","coo"].includes(leader.data().role))throw new Error("Executive authorization is required.");
+    if(!profile.exists()||profile.data().authUid!==driverUid||!record.exists()||record.data().driverUid!==driverUid)throw new Error("The training record or driver profile changed. Refresh and try again.");
+    const driverData=profile.data(), actual=record.data();
+    if(approvedOrientation(driverData))throw new Error("This driver already has orientation clearance. Use the completed-record cleanup option if needed.");
+    const waived=orientationRequirements(actual).filter(([,met])=>!met).map(([label])=>label);
+    if(!waived.length)throw new Error("All requirements are met. Use normal orientation approval.");
+    if(JSON.stringify(waived)!==JSON.stringify(expectedWaivers))throw new Error("Training requirements changed. Refresh and review the waivers again.");
+    const completedDays=Array.isArray(actual.dayChecks)?actual.dayChecks.slice(0,7).filter(Boolean).length:0;
+    const assignedId=driverData.driverId||driverData.employeeId||("URF-"+profileRef.id.slice(-8).toUpperCase());
+    const audit={reason,waivedRequirements:waived,sourceRecordId:recordId,trainingStatus:String(actual.status||actual.trainingOutcome||actual.outcome||"not_started").slice(0,80),completedDays,
+      roadTestScore:actual.roadTest?.total!=null&&Number.isFinite(Number(actual.roadTest.total))?Number(actual.roadTest.total):null,roadTestResult:String(actual.roadTest?.result||"Not submitted").slice(0,80),supervisorApproval:String(actual.roadTest?.approvalStatus||"Not approved").slice(0,80),approvedBy:actorUid,approvedAt:serverTimestamp()};
+    if(!authorized())throw new Error("Your session changed. Please sign in again.");
+    transaction.update(profileRef,{driverId:assignedId,joinDate:driverData.joinDate||driverData.createdAt||new Date().toISOString().slice(0,10),orientationStatus:"approved",orientationApprovedBy:actorUid,orientationApprovedAt:serverTimestamp(),orientationFastTrack:audit});
+    transaction.delete(recordRef);
+    return assignedId;
+  });
+}
 function trainingDisclosure(key, title, note, openKeys, className = "training-task-panel") {
   const details = document.createElement("details");
   details.className = "training-disclosure " + className;
@@ -1876,22 +1913,13 @@ function makeTrainingCard(record, recordId, canEdit, openKeys = new Set(), multi
   card.appendChild(roadPanel.details);
 
   // Show final-clearance requirements explicitly so a missing condition is visible.
-  const orientationChecks=Array.isArray(record.dayChecks)?record.dayChecks:[];
-  const orientationDaysComplete=orientationChecks.length>=7&&orientationChecks.slice(0,7).every(Boolean);
-  const roadTestPassed=String(record.roadTest?.result||"").trim().toUpperCase()==="PASSED"&&Number(record.roadTest?.total)>=80;
-  const supervisorApproved=String(record.roadTest?.approvalStatus||"").trim().toUpperCase()==="APPROVED";
-  const normalizedTrainingStatus=String(record.status||record.trainingOutcome||record.outcome||"").trim().toLowerCase();
-  const trainingPassed=["passed","completed"].includes(normalizedTrainingStatus);
+  const requirements=orientationRequirements(record);
+  const [trainingPassed,orientationDaysComplete,roadTestPassed,supervisorApproved]=requirements.map(([,met])=>met);
   if(trainingIsExecutive||trainingIsHR){
     const clearancePanel=task("clearance", "Final Orientation Clearance");
     const clearance=clearancePanel.body;clearance.classList.add("training-edit-form");
     const checklist=document.createElement("ul");
-    [
-      ["Training status: Passed",trainingPassed],
-      ["Seven training days completed",orientationDaysComplete],
-      ["Road test: Passed (80/100 or higher)",roadTestPassed],
-      ["Supervisor approval: Approved",supervisorApproved]
-    ].forEach(([label,ok])=>{const li=document.createElement("li");li.textContent=(ok?"✓ ":"✗ ")+label;checklist.appendChild(li);});
+    requirements.forEach(([label,ok])=>{const li=document.createElement("li");li.textContent=(ok?"✓ ":"✗ ")+label;checklist.appendChild(li);});
     clearance.appendChild(checklist);
     const hasRequirements=trainingPassed&&orientationDaysComplete&&roadTestPassed&&supervisorApproved;
     if(hasRequirements){
@@ -1920,7 +1948,30 @@ function makeTrainingCard(record, recordId, canEdit, openKeys = new Set(), multi
       });
       clearance.appendChild(clearanceMessage);
     }else{
-      const hint=document.createElement("p");hint.className="muted";hint.textContent="Complete the items marked ✗ above before final clearance can be approved.";clearance.appendChild(hint);
+      const hint=document.createElement("p");hint.className="muted";hint.textContent="Complete the items marked ✗ above for standard clearance.";clearance.appendChild(hint);
+      if(trainingIsExecutive&&record.driverUid){
+        const fastPanel=task("fast-track","Executive Fast-Track Orientation","Override outstanding requirements");
+        const fastText=document.createElement("p");fastText.className="muted";fastText.textContent="Approve this driver's orientation by exception. Outstanding requirements will be recorded as waived, not passed. The reason is saved on the driver's profile and may be visible to the driver.";
+        const reasonLabel=document.createElement("label");reasonLabel.textContent="Reason for fast-track approval (required)";
+        const reasonInput=document.createElement("textarea");reasonInput.maxLength=500;reasonInput.rows=3;reasonInput.required=true;reasonLabel.appendChild(reasonInput);
+        const button=document.createElement("button");button.type="button";button.className="secondary";button.textContent="APPROVE FAST-TRACK ORIENTATION";
+        const message=document.createElement("p");message.className="status";message.setAttribute("role","status");
+        const actorUid=currentUser?.uid;
+        const waived=requirements.filter(([,met])=>!met).map(([label])=>label);
+        button.addEventListener("click",async()=>{
+          const reason=reasonInput.value.trim();
+          if(!reason||reason.length>500){message.textContent="Enter a reason before approving.";reasonInput.focus();return;}
+          if(!window.confirm("Fast-track "+(record.driverName||"this driver")+"? Waive: "+waived.join("; ")+". The reason will be recorded, orientation approved, and only this training record removed."))return;
+          button.disabled=true;button.textContent="PROCESSING…";message.textContent="";
+          try{
+            const assignedId=await fastTrackOrientation(recordId,record.driverUid,actorUid,reason,waived);
+            message.textContent="Fast-track orientation approved. Driver ID: "+assignedId+".";
+            await loadTraining();
+          }catch(error){console.error("Fast-track orientation failed:",error);message.textContent=error.message||"Unable to approve fast-track orientation.";}
+          finally{button.disabled=false;button.textContent="APPROVE FAST-TRACK ORIENTATION";}
+        });
+        fastPanel.body.append(fastText,reasonLabel,button,message);clearance.appendChild(fastPanel.details);
+      }
     }
     clearancePanel.summaryNote.textContent = hasRequirements ? "Ready for approval" : "Requirements incomplete";
     card.appendChild(clearancePanel.details);
@@ -2914,16 +2965,17 @@ async function loadTraining() {
       document.getElementById("training-dashboard-scope").textContent=trainingIsExecutive||trainingIsHR?"Company-wide training records.":"Training records assigned to you.";
     } else if(managementSummary) managementSummary.style.display="none";
     const own=records.find(x=>x.data.driverUid===owner)?.data;
-    let cleared=false;
+    let cleared=false,fastTrack=null;
     if (!own && owner) {
       try {
         const profiles=await getDocs(query(collection(db,"drivers"),where("authUid","==",owner)));
         cleared=profiles.size===1&&approvedOrientation(profiles.docs[0].data());
+        if(cleared)fastTrack=profiles.docs[0].data().orientationFastTrack||null;
       } catch(error) { console.warn("Could not check orientation clearance:",error); }
     }
     if(auth.currentUser?.uid!==owner||currentUser?.uid!==owner)return;
-    const label=own?trainingStatusText(own.status):cleared?"Completed":"Not Assigned";
-    const progress=own?Math.max(0,Math.min(100,Number(own.progress)||0)):cleared?100:0;
+    const label=own?trainingStatusText(own.status):fastTrack?"Orientation approved (fast-track)":cleared?"Completed":"Not Assigned";
+    const progress=own?Math.max(0,Math.min(100,Number(own.progress)||0)):fastTrack?Math.round(Math.max(0,Math.min(7,Number(fastTrack.completedDays)||0))/7*100):cleared?100:0;
     summaryStatus.textContent=label;
     summaryProgress.textContent=progress+"%";
     summaryTrainer.textContent=own?safeText(own.trainerName):cleared?"Orientation approved":"Not assigned";
