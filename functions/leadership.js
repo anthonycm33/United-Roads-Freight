@@ -5,6 +5,7 @@ const logger = require("firebase-functions/logger");
 const { db, cleanString } = require("./shared");
 const { FLEET_OPERATIONS, handleFleetOperation } = require("./fleet");
 const { AWARD_OPERATIONS, handleAwardsOperation } = require("./awards");
+const { MOD_OPERATIONS, handleModOperation } = require("./mods");
 const { fetchPublicLeadership } = require("./publicLeadership");
 
 // Brief per-instance cache to avoid repeatedly reading Firestore on public visits.
@@ -96,6 +97,7 @@ exports.manageLeadership = onCall({
   }
   if (FLEET_OPERATIONS.has(operation)) return await handleFleetOperation(request, { db, FieldValue, HttpsError });
   if (AWARD_OPERATIONS.has(operation)) return await handleAwardsOperation(request, { db, FieldValue, HttpsError });
+  if (MOD_OPERATIONS.has(operation)) return await handleModOperation(request, { db, FieldValue, HttpsError });
   if (operation === "findTrainerCandidates") {
     const actor = await requireHROrExecutive(request);
     const term = cleanString(data.term, "Search term", 80).toLowerCase();
