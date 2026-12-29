@@ -1,4 +1,49 @@
 // Driver Hub fleet UI. The callable is the authority for access and changes.
+// During a rolling deployment, older callable responses do not yet include
+  // officialFamily. Classify only records actually returned by the server.
+const familyOf = a => {
+    if (typeof a.officialFamily === "string") return a.officialFamily;
+    const n = Number(a.number);
+    if (!Number.isSafeInteger(n) || String(n) !== String(a.number)) return "";
+    if (a.type === "Trailer" && n >= 81100 && n <= 81189) return "53-foot dry van";
+    if (a.type !== "Truck") return "";
+    if (n >= 2281 && n <= 2315) return "T680 NG";
+    if (n >= 2316 && n <= 2350) return "Cascadia";
+    if (n >= 2351 && n <= 2360) return "W900 Studio";
+    if (n >= 2361 && n <= 2370) return "W900 Flat Roof";
+    return "";
+  };
+
+const CATEGORY_LABELS = { t680: "Kenworth T-680", cascadia: "Freightliner Cascadia", w900: "Kenworth W900", trailers: "Trailers", other: "Other / legacy", all: "All equipment" };
+export function fleetCategory(asset) {
+  if (asset.type === "Trailer") return "trailers";
+  if (asset.type !== "Truck") return "other";
+  const family = familyOf(asset);
+  if (family === "T680 NG") return "t680";
+  if (family === "Cascadia") return "cascadia";
+  if (family === "W900 Studio" || family === "W900 Flat Roof") return "w900";
+  // Include separately registered units in the appropriate display category,
+  // but never change their official designation or their assignment eligibility.
+  const model = [asset.officialModel, asset.model].filter(Boolean).join(" ");
+  if (/\bt[\s-]*680(?:\b|ng\b)/i.test(model)) return "t680";
+  if (/\bcascadia\b/i.test(model)) return "cascadia";
+  if (/\bw[\s-]*900\b/i.test(model)) return "w900";
+  return "other";
+}
+export function fleetMatches(assets, category, filter, query) {
+  query = String(query || "").trim().toLowerCase();
+  return assets.filter(a => (category === "all" || fleetCategory(a) === category) &&
+    (!filter || a.status === filter) &&
+    [a.number,a.operator,a.driverNumber,a.group,a.model,a.officialModel,familyOf(a),a.notes].some(v => String(v || "").toLowerCase().includes(query)));
+}
+export function fleetPage(items, requested, pageSize = 15) {
+  const pages = Math.max(1,Math.ceil(items.length / pageSize));
+  const page = Math.min(pages,Math.max(1,requested));
+  const start = items.length ? (page-1)*pageSize+1 : 0;
+  const end = Math.min(page*pageSize,items.length);
+  return {page,pages,start,end,items:items.slice(start ? start-1 : 0,end)};
+}
+
 export function createFleetHub({ auth, manageLeadership }) {
   const $ = id => document.getElementById(id);
   const text = (id, value) => { $(id).textContent = value; };
@@ -12,21 +57,7 @@ export function createFleetHub({ auth, manageLeadership }) {
   const status = value => text("fleet-status-message", value);
   const errorMessage = error => error?.message || "Unable to complete the request. Please try again.";
   let generation = 0, listSeq = 0, mySeq = 0, leadershipUid = "", canManage = false, busy = false, editing = null;
-  let assets = [], drivers = [], history = [];
-  // During a rolling deployment, older callable responses do not yet include
-  // officialFamily. Classify only records actually returned by the server.
-  const familyOf = a => {
-    if (typeof a.officialFamily === "string") return a.officialFamily;
-    const n = Number(a.number);
-    if (!Number.isSafeInteger(n) || String(n) !== String(a.number)) return "";
-    if (a.type === "Trailer" && n >= 81100 && n <= 81189) return "53-foot dry van";
-    if (a.type !== "Truck") return "";
-    if (n >= 2281 && n <= 2315) return "T680 NG";
-    if (n >= 2316 && n <= 2350) return "Cascadia";
-    if (n >= 2351 && n <= 2360) return "W900 Studio";
-    if (n >= 2361 && n <= 2370) return "W900 Flat Roof";
-    return "";
-  };
+  let assets = [], drivers = [], history = [], category = "t680", page = 1, pageCount = 1;
   const isCurrent = (token, uid) => token === generation && auth.currentUser?.uid === uid;
   const isLeader = () => !!leadershipUid && auth.currentUser?.uid === leadershipUid;
   function closeForms() {
@@ -40,17 +71,19 @@ export function createFleetHub({ auth, manageLeadership }) {
     busy = value;
     for (const id of ["fleet-refresh", "fleet-add-open", "fleet-edit-save", "fleet-edit-cancel", "fleet-add-save", "fleet-add-cancel"]) $(id).disabled = value;
     $("fleet-inventory").querySelectorAll("button").forEach(button => { button.disabled = value; });
+    updatePaging();
   }
   function reset() {
     generation++; listSeq++; mySeq++; leadershipUid = ""; canManage = false;
-    assets = []; drivers = []; history = [];
+    assets = []; drivers = []; history = []; category = "t680"; page = 1; pageCount = 1;
     closeForms();
     setBusy(false);
     $("fleet-nav").style.display = "none";
     $("fleet-add-open").hidden = true;
     $("fleet-action-heading").hidden = true;
     for (const id of ["fleet-summary", "fleet-inventory", "fleet-history", "fleet-edit-driver"]) $(id).replaceChildren();
-    for (const id of ["fleet-search", "fleet-type-filter", "fleet-family-filter", "fleet-status-filter"]) $(id).value = "";
+    for (const id of ["fleet-search", "fleet-status-filter"]) $(id).value = "";
+    renderCategories(false); text("fleet-results", ""); updatePaging();
     text("fleet-access", ""); status("");
     text("fleet-my-trucks", "Checking…"); text("fleet-my-trailers", "Checking…");
     text("overview-fleet-equipment", "Fleet assignments: Checking…");
@@ -77,14 +110,25 @@ export function createFleetHub({ auth, manageLeadership }) {
       return card;
     }));
   }
+  function renderCategories(loaded = true) {
+    const totals = Object.fromEntries(Object.keys(CATEGORY_LABELS).map(k=>[k,0]));
+    for (const a of assets) { totals[fleetCategory(a)]++; totals.all++; }
+    for (const b of $("fleet-categories").querySelectorAll("button[data-category]")) {
+      const key=b.dataset.category;
+      b.setAttribute("aria-pressed",String(key===category));
+      b.querySelector("[data-count]").textContent=loaded?totals[key]+" "+(totals[key]===1?"unit":"units"):"— units";
+    }
+  }
+  function updatePaging() {
+    $("fleet-prev").disabled=busy||page<=1;
+    $("fleet-next").disabled=busy||page>=pageCount;
+    text("fleet-page","Page "+page+" of "+pageCount);
+  }
   function renderList() {
-    const query = $("fleet-search").value.trim().toLowerCase();
-    const type = $("fleet-type-filter").value;
-    const filter = $("fleet-status-filter").value;
-    const family = $("fleet-family-filter").value;
-    const filtered = assets.filter(a => (!type || a.type === type) && (!filter || a.status === filter) &&
-      (!family || (family === "other" ? !familyOf(a) : familyOf(a) === family)) &&
-      [a.number, a.operator, a.driverNumber, a.group, a.model, a.officialModel, familyOf(a), a.notes].some(value => String(value || "").toLowerCase().includes(query)));
+    const filtered=fleetMatches(assets,category,$("fleet-status-filter").value,$("fleet-search").value);
+    const result=fleetPage(filtered,page);
+    page=result.page;pageCount=result.pages;updatePaging();
+    text("fleet-results",CATEGORY_LABELS[category]+" · "+(filtered.length?"Showing "+result.start+"–"+result.end+" of "+filtered.length:"0 matching units"));
     const body = $("fleet-inventory");
     body.replaceChildren();
     $("fleet-action-heading").hidden = !canManage;
@@ -92,7 +136,7 @@ export function createFleetHub({ auth, manageLeadership }) {
       const row = node("tr"), cell = node("td", "No equipment matches your filters.", "muted");
       cell.colSpan = canManage ? 6 : 5; row.append(cell); body.append(row); return;
     }
-    for (const a of filtered) {
+    for (const a of result.items) {
       const row = node("tr");
       const unit = node("td"); unit.append(node("strong", a.number), node("small", a.type));
       const family = familyOf(a);
@@ -143,13 +187,13 @@ export function createFleetHub({ auth, manageLeadership }) {
       history = Array.isArray(result.history) ? result.history : [];
       $("fleet-add-open").hidden = !canManage;
       text("fleet-access", canManage ? "Management access · Assign, release and update equipment." : "View-only leadership access.");
-      renderSummary(); renderList(); renderHistory(); status(assets.length + " equipment records loaded.");
+      renderSummary(); renderCategories(); renderList(); renderHistory(); status(assets.length + " equipment records loaded.");
       return true;
     } catch (error) {
       if (!isCurrent(token, uid) || seq !== listSeq) return false;
       canManage = false; assets = []; drivers = []; history = [];
       $("fleet-add-open").hidden = true; text("fleet-access", "");
-      renderSummary(); renderList(); renderHistory(); status(errorMessage(error)); return false;
+      renderSummary(); renderCategories(false); renderList(); renderHistory(); status(errorMessage(error)); return false;
     } finally {
       if (isCurrent(token, uid) && seq === listSeq) setBusy(false);
     }
@@ -210,7 +254,15 @@ export function createFleetHub({ auth, manageLeadership }) {
       text("overview-fleet-equipment", "Fleet assignments: Unable to load");
     }
   }
-  for (const id of ["fleet-search", "fleet-type-filter", "fleet-family-filter", "fleet-status-filter"]) $(id).addEventListener("input", renderList);
+  for (const id of ["fleet-search", "fleet-status-filter"]) $(id).addEventListener("input", () => { page=1; renderList(); });
+  for (const button of $("fleet-categories").querySelectorAll("button[data-category]")) {
+    button.addEventListener("click",()=>{
+      if (category===button.dataset.category) return;
+      category=button.dataset.category;page=1;renderCategories();renderList();
+    });
+  }
+  $("fleet-prev").addEventListener("click",()=>{if(!busy&&page>1){page--;renderList();}});
+  $("fleet-next").addEventListener("click",()=>{if(!busy&&page<pageCount){page++;renderList();}});
   $("fleet-refresh").addEventListener("click", () => { if (!busy) load(); });
   $("fleet-edit-status").addEventListener("change", updateDriverField);
   $("fleet-edit-cancel").addEventListener("click", closeForms);

@@ -9,6 +9,7 @@ const { MOD_OPERATIONS, handleModOperation } = require("./mods");
 const { fetchPublicLeadership } = require("./publicLeadership");
 const { handlePersonnel } = require("./personnel");
 const { handleDepartmentReports } = require("./departmentReports");
+const { handleRequestDeletion } = require("./requestDeletion");
 const { handleHandbookOperation } = require("./handbook");
 const { EMPLOYEE_ID_OPERATIONS,handleEmployeeIdOperation } = require("./employeeIds");
 
@@ -99,6 +100,7 @@ exports.manageLeadership = onCall({
       throw new HttpsError("unavailable", "The public leadership directory is temporarily unavailable.");
     }
   }
+  if (operation === "deleteMemberRequest") return await handleRequestDeletion(request, { db, FieldValue, HttpsError });
   if (["departmentReports","submitDepartmentReport","ackDepartmentReport"].includes(operation)) return await handleDepartmentReports(request, { db, FieldValue, HttpsError });
   if (operation === "personnelList" || operation === "personnelDetail") return await handlePersonnel(request, { db, HttpsError });
   if (EMPLOYEE_ID_OPERATIONS.has(operation)) return await handleEmployeeIdOperation(request, { db, FieldValue, HttpsError });
