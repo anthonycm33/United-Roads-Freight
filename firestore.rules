@@ -85,24 +85,15 @@ service cloud.firestore {
         ])
         && request.resource.data.managementUpdatedBy == request.auth.uid;
 
+      // Permanent employee IDs and final orientation clearance are written only by the server callable.
       allow create: if canManageDrivers()
-        && (!request.resource.data.keys().hasAny(['orientationFastTrack']) || isExecutive());
+        && !request.resource.data.keys().hasAny(['driverId', 'employeeId', 'employeeIdAssignedAt', 'employeeIdAssignedBy', 'previousEmployeeIds', 'orientationStatus', 'orientationApprovedAt', 'orientationApprovedBy', 'orientationFastTrack']);
       allow delete: if canManageDrivers();
       allow update: if canManageDrivers()
-        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['orientationFastTrack'])
-          || (isExecutive()
-            && request.resource.data.orientationFastTrack is map
-            && request.resource.data.orientationFastTrack.reason is string
-            && request.resource.data.orientationFastTrack.reason.size() > 0
-            && request.resource.data.orientationFastTrack.reason.size() <= 500
-            && request.resource.data.orientationFastTrack.waivedRequirements is list
-            && request.resource.data.orientationFastTrack.waivedRequirements.size() > 0
-            && request.resource.data.orientationFastTrack.waivedRequirements.size() <= 4
-            && request.resource.data.orientationFastTrack.approvedBy == request.auth.uid
-            && request.resource.data.orientationFastTrack.approvedAt == request.time
-            && request.resource.data.orientationStatus == 'approved'
-            && request.resource.data.orientationApprovedBy == request.auth.uid
-            && request.resource.data.orientationApprovedAt == request.time));
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'driverId', 'employeeId', 'employeeIdAssignedAt', 'employeeIdAssignedBy', 'previousEmployeeIds',
+          'orientationStatus', 'orientationApprovedAt', 'orientationApprovedBy', 'orientationFastTrack'
+        ]);
     }
 
     match /trainingRecords/{recordId} {

@@ -8,6 +8,7 @@ const { AWARD_OPERATIONS, handleAwardsOperation } = require("./awards");
 const { MOD_OPERATIONS, handleModOperation } = require("./mods");
 const { fetchPublicLeadership } = require("./publicLeadership");
 const { handleHandbookOperation } = require("./handbook");
+const { EMPLOYEE_ID_OPERATIONS,handleEmployeeIdOperation } = require("./employeeIds");
 
 // Brief per-instance cache to avoid repeatedly reading Firestore on public visits.
 let publicLeadershipCache = null;
@@ -96,6 +97,7 @@ exports.manageLeadership = onCall({
       throw new HttpsError("unavailable", "The public leadership directory is temporarily unavailable.");
     }
   }
+  if (EMPLOYEE_ID_OPERATIONS.has(operation)) return await handleEmployeeIdOperation(request, { db, FieldValue, HttpsError });
   if (operation === "companyHandbook") return await handleHandbookOperation(request, { db, FieldValue, HttpsError });
   if (FLEET_OPERATIONS.has(operation)) return await handleFleetOperation(request, { db, FieldValue, HttpsError });
   if (AWARD_OPERATIONS.has(operation)) return await handleAwardsOperation(request, { db, FieldValue, HttpsError });
