@@ -342,6 +342,7 @@ body.authenticated .panel{width:100%;padding:26px}
       <div id="hub-menu-driver" class="dashboard-nav-panel" hidden>
         <button type="button" class="active" aria-current="page" data-view="overview">Overview</button>
         <button type="button" data-view="profile">My Profile</button>
+        <button type="button" data-view="personnel" id="personnel-self-nav" hidden>My Personnel File</button>
         <button type="button" data-view="my-awards">My Awards</button>
         <button type="button" data-view="training">Training</button>
         <button type="button" id="handbook-nav" data-view="handbook" hidden>Company Handbook</button>
@@ -368,6 +369,7 @@ body.authenticated .panel{width:100%;padding:26px}
       <div id="hub-menu-management" class="dashboard-nav-panel" hidden>
         <button type="button" data-view="applications" id="applications-nav" style="display:none">Applications <span id="applications-pending-count" class="applications-count" hidden></span></button>
         <button type="button" data-view="drivers" id="drivers-nav" style="display:none">Driver / Department Management</button>
+        <button type="button" data-view="personnel" id="personnel-nav" hidden>Employee Personnel Files</button>
         <button type="button" data-view="employee-ids" id="employee-id-nav" hidden>Employee ID Tracker</button>
         <button type="button" data-view="executive" id="executive-nav" hidden>Executive Dashboard</button>
         <button type="button" data-view="leadership" id="leadership-nav" style="display:none">Executive Administration</button>
@@ -458,6 +460,22 @@ body.authenticated .panel{width:100%;padding:26px}
         <p class="muted" role="status" id="handbook-publish-status"></p>
       </form>
     </article>
+  </section>
+
+  <section id="view-personnel" class="dash-section">
+    <h2>Employee Personnel Files</h2>
+    <p class="muted">Private URF member records. Access is limited by your role and department. Changes are made in the original management sections.</p>
+    <div class="dash-card">
+      <button type="button" class="secondary" id="personnel-refresh" style="width:auto">REFRESH FILES</button>
+      <p id="personnel-status" role="status" aria-live="polite" class="muted"></p>
+      <label for="personnel-search">Search name, Employee ID, rank or department</label>
+      <input type="search" id="personnel-search" placeholder="Search personnel">
+      <div id="personnel-list" style="max-height:240px;overflow:auto;margin:12px 0"></div>
+    </div>
+    <div class="dash-card">
+      <nav id="personnel-tabs" aria-label="Personnel file sections" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px"></nav>
+      <div id="personnel-detail"></div>
+    </div>
   </section>
 
   <section id="view-employee-ids" class="dash-section">
@@ -3505,6 +3523,81 @@ employeeIds("migrate").addEventListener("click",async()=>{
   }catch(error){if(live()){employeeIdAudit=null;employeeIds("status").textContent=error?.message||"Migration failed; refresh the roster audit.";employeeIds("refresh").disabled=false;}}
 });
 
+const pf=id=>document.getElementById("personnel-"+id);
+let pfEpoch=0,pfSeq=0,pfMembers=[],pfFile=null,pfTab="overview";
+function resetPersonnel(){
+  pfEpoch++;pfSeq++;pfMembers=[];pfFile=null;pfTab="overview";
+  ["list","tabs","detail"].forEach(k=>pf(k).replaceChildren());
+  pf("search").value="";pf("status").textContent="Loading personnel files…";
+  pf("nav").hidden=true;pf("self-nav").hidden=true;
+}
+function pfNode(tag,txt,cls){const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e;}
+const pfLabels={overview:"Overview",training:"Training",fleet:"Fleet",requests:"Requests",discipline:"Confidential HR",handbook:"Handbook",awards:"Awards",history:"Activity history"};
+function pfPretty(k){return k.replace(/([A-Z])/g," $1").replace(/^./,x=>x.toUpperCase());}
+function pfValue(v){return v===true?"Yes":v===false?"No":v===null||v===undefined||v===""?"Not recorded":String(v);}
+function pfFields(obj){
+  const g=pfNode("div",undefined,"profile-grid");
+  for(const [k,v] of Object.entries(obj)){
+    if(k==="id"||v===undefined||typeof v==="object"&&v!==null)continue;
+    const box=pfNode("div",undefined,"profile-field");
+    box.append(pfNode("small",pfPretty(k)),pfNode("strong",pfValue(v)));g.append(box);
+  }
+  return g;
+}
+function pfRows(items,holder){
+  if(!items.length){holder.append(pfNode("p","No matching records on file.","muted"));return;}
+  for(const item of items){const block=pfNode("article",undefined,"dash-card");block.append(pfFields(item));holder.append(block);}
+}
+function pfRenderFile(){
+  pf("tabs").replaceChildren();pf("detail").replaceChildren();
+  if(!pfFile)return;
+  const sections=pfFile.sections,person=sections.overview;
+  const title=pfNode("h3",person.name+" · "+(person.employeeId||"ID pending"));
+  pf("detail").append(title);
+  for(const k of Object.keys(pfLabels)){
+    if(!Object.hasOwn(sections,k))continue;
+    const b=pfNode("button",pfLabels[k],"secondary");b.type="button";b.style.width="auto";
+    b.setAttribute("aria-pressed",String(k===pfTab));if(k===pfTab)b.style.borderColor="#66a8ff";
+    b.addEventListener("click",()=>{pfTab=k;pfRenderFile();});pf("tabs").append(b);
+  }
+  const value=sections[pfTab];
+  if(Array.isArray(value))pfRows(value,pf("detail"));
+  else if(value){
+    pf("detail").append(pfFields(value));
+    if(Array.isArray(value.records))pfRows(value.records,pf("detail"));
+    if(Array.isArray(value.units))pfRows(value.units,pf("detail"));
+    if(pfTab==="fleet")pf("detail").append(pfNode("p","W900 eligibility is based on Lead Driver rank. Older fleet history is available in Fleet Management; it is not attributed here without a verified identity link.","muted"));
+    if(pfTab==="training"&&!value.records.length)pf("detail").append(pfNode("p","Completed orientation records may have been removed under the existing training retention policy.","muted"));
+  }
+}
+function pfRenderList(){
+  const q=pf("search").value.trim().toLowerCase();pf("list").replaceChildren();
+  for(const m of pfMembers.filter(m=>[m.name,m.employeeId,m.rank,m.department].join(" ").toLowerCase().includes(q))){
+    const b=pfNode("button",m.name+" · "+(m.employeeId||"ID pending"),"secondary");
+    b.type="button";b.style.cssText="text-align:left;width:100%;margin:0 0 6px";b.addEventListener("click",()=>loadPersonnelDetail(m.id));pf("list").append(b);
+  }
+  if(!pf("list").children.length)pf("list").append(pfNode("p","No accessible members match.","muted"));
+}
+async function loadPersonnelDetail(id){
+  const uid=auth.currentUser?.uid,epoch=pfEpoch,seq=++pfSeq;
+  const live=()=>uid&&uid===auth.currentUser?.uid&&epoch===pfEpoch&&seq===pfSeq;
+  pfFile=null;pfRenderFile();pf("status").textContent="Loading personnel file…";
+  try{const {data}=await manageLeadership({operation:"personnelDetail",driverDocId:id});if(!live())return;
+    pfFile=data;pfTab="overview";pfRenderFile();pf("status").textContent="Personnel file loaded. Refresh to retrieve current records.";
+  }catch(e){if(live())pf("status").textContent="Unable to access this personnel file. Refresh or contact HR.";}
+}
+async function loadPersonnel(){
+  const uid=auth.currentUser?.uid,epoch=pfEpoch,seq=++pfSeq;
+  const live=()=>uid&&uid===auth.currentUser?.uid&&epoch===pfEpoch&&seq===pfSeq;
+  pfFile=null;pfMembers=[];pfRenderList();pfRenderFile();pf("status").textContent="Loading accessible personnel files…";
+  try{const {data}=await manageLeadership({operation:"personnelList"});if(!live())return;
+    pfMembers=data.members;pfRenderList();pf("status").textContent=pfMembers.length+" accessible personnel file(s). Select a member.";
+    if(pfMembers.length===1)await loadPersonnelDetail(pfMembers[0].id);
+  }catch(e){if(live())pf("status").textContent="Personnel files unavailable. Refresh or contact HR.";}
+}
+pf("search").addEventListener("input",pfRenderList);
+pf("refresh").addEventListener("click",loadPersonnel);
+
 // Category disclosures keep the existing data-view buttons and permission checks.
 const dashboardNav = document.querySelector(".dashboard-nav");
 const dashboardGroups = [...dashboardNav.querySelectorAll(".dashboard-nav-group")];
@@ -3576,6 +3669,8 @@ dashboardItems.forEach(button => {
     if(target==="applications") loadApplications();
     if(target==="handbook") void loadHandbook();
     if(target==="employee-ids") void loadEmployeeIds();
+    if(target==="personnel") void loadPersonnel();
+    else { pfSeq++;pfFile=null;pfMembers=[];pfRenderFile();pfRenderList(); }
     if(target==="overview") convoyHub.refresh();
     dashboardItems.forEach(item => {
       item.classList.toggle("active", item === button);
@@ -3823,6 +3918,7 @@ async function loadMyTruckyStats(uid) {
 
 onAuthStateChanged(auth, async (user) => {
   resetEmployeeIds();
+  resetPersonnel();
   resetHandbook();
   fleetHub.reset();
   awardsHub.reset();
@@ -3896,6 +3992,9 @@ onAuthStateChanged(auth, async (user) => {
     document.body.classList.add("authenticated");
     loginView.classList.add("hide");signedView.classList.add("show");
     void loadHandbook();
+    const personnelManager=["admin","coo","hr","chro","director_operations","operations_manager","department_manager","trainer"].includes(leadershipData?.role);
+    pf("nav").hidden=!personnelManager;
+    pf("self-nav").hidden=personnelManager||driverSnap.empty;
     employeeIds("nav").hidden=!EMPLOYEE_ID_MANAGERS.has(leadershipData?.role);
     showValue("profile-email",user.email,"Not available");
     fleetHub.loadMine(user.uid);
