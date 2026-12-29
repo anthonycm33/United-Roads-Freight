@@ -118,6 +118,16 @@ body.authenticated .panel{width:100%;padding:26px}
 #view-fleet .fleet-toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:12px 0}
 #view-fleet .fleet-toolbar>div{flex:1;min-width:150px}
 #view-fleet .fleet-toolbar button,#view-fleet .fleet-actions button,#view-fleet td button{width:auto;margin:0}
+#view-fleet .fleet-categories{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+#view-fleet .fleet-categories button{display:flex;flex-direction:column;gap:6px;align-items:flex-start;text-align:left;background:#0b1a2b;border:1px solid #34516f;color:#c9d9eb;padding:13px;margin:0;min-height:72px}
+#view-fleet .fleet-categories button[aria-pressed="true"]{background:#173c62;color:#fff;border-color:#74b5ff;box-shadow:inset 0 0 0 1px #74b5ff}
+#view-fleet .fleet-categories button:hover{border-color:#74b5ff}
+#view-fleet .fleet-categories button:focus-visible{outline:2px solid #a7d5ff;outline-offset:2px}
+#view-fleet .fleet-categories small{font-size:12px;color:#b8d8ff;font-weight:500}
+#view-fleet .fleet-paging{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0}
+#view-fleet .fleet-page-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#view-fleet .fleet-page-controls button{width:auto;margin:0;padding:9px 13px}
+#view-fleet .fleet-paging p{margin:0}
 #view-fleet .fleet-table-wrap{overflow-x:auto}
 #view-fleet table{width:100%;border-collapse:collapse;text-align:left;font-size:.92rem}
 #view-fleet th,#view-fleet td{padding:11px 9px;border-bottom:1px solid #34516f;vertical-align:top}
@@ -852,15 +862,29 @@ body.authenticated .panel{width:100%;padding:26px}
       <p id="fleet-access" class="muted"></p>
       <div class="fleet-grid" id="fleet-summary" aria-label="Fleet totals"></div>
       <div class="dash-card fleet-panel">
+        <div id="fleet-categories" class="fleet-categories" role="group" aria-label="Fleet categories">
+          <button type="button" data-category="t680" aria-pressed="true">Kenworth T-680<small data-count>— units</small></button>
+          <button type="button" data-category="cascadia" aria-pressed="false">Freightliner Cascadia<small data-count>— units</small></button>
+          <button type="button" data-category="w900" aria-pressed="false">Kenworth W900<small data-count>— units</small></button>
+          <button type="button" data-category="trailers" aria-pressed="false">Trailers<small data-count>— units</small></button>
+          <button type="button" data-category="other" aria-pressed="false">Other / legacy<small data-count>— units</small></button>
+          <button type="button" data-category="all" aria-pressed="false">All equipment<small data-count>— units</small></button>
+        </div>
         <div class="fleet-toolbar">
-          <div><label for="fleet-search">Search fleet</label><input id="fleet-search" type="search" placeholder="Unit number, operator or model"></div>
-          <div><label for="fleet-type-filter">Equipment</label><select id="fleet-type-filter"><option value="">All equipment</option><option>Truck</option><option>Trailer</option></select></div>
-          <div><label for="fleet-family-filter">Fleet model</label><select id="fleet-family-filter"><option value="">All models</option><option>T680 NG</option><option>Cascadia</option><option>W900 Studio</option><option>W900 Flat Roof</option><option>53-foot dry van</option><option value="other">Other / legacy equipment</option></select></div>
+          <div><label for="fleet-search">Search selected category</label><input id="fleet-search" type="search" placeholder="Unit number, operator or model"></div>
           <div><label for="fleet-status-filter">Status</label><select id="fleet-status-filter"><option value="">All statuses</option><option>Assigned</option><option>Available</option><option>Reserved</option><option>Maintenance</option><option>Testing</option><option>Retired</option></select></div>
           <button id="fleet-refresh" class="secondary" type="button">Refresh</button>
           <button id="fleet-add-open" type="button" hidden>Add unit</button>
         </div>
         <p id="fleet-status-message" class="status" role="status" aria-live="polite"></p>
+        <div class="fleet-paging">
+          <p id="fleet-results" class="muted" role="status" aria-live="polite"></p>
+          <div class="fleet-page-controls">
+            <button type="button" class="secondary" id="fleet-prev" aria-label="Previous inventory page" disabled>Previous</button>
+            <span id="fleet-page" class="muted">Page 1 of 1</span>
+            <button type="button" class="secondary" id="fleet-next" aria-label="Next inventory page" disabled>Next</button>
+          </div>
+        </div>
         <div class="fleet-table-wrap"><table aria-label="Fleet inventory"><thead><tr><th>Unit</th><th>Equipment</th><th>Status</th><th>Assigned operator</th><th>Notes</th><th id="fleet-action-heading" hidden>Action</th></tr></thead><tbody id="fleet-inventory"></tbody></table></div>
       </div>
       <div id="fleet-editor" class="dash-card fleet-panel" hidden>
@@ -1146,7 +1170,7 @@ body.authenticated .panel{width:100%;padding:26px}
 </main>
 <footer class="foot">United Roads Freight · United in Strength. Driven by Reliability. Delivered with Excellence.</footer>
 <script type="module">
-import { createFleetHub } from "./fleet-ui.js?v=3";
+import { createFleetHub } from "./fleet-ui.js?v=4";
 import { createAwardsHub } from "./awards-ui.js?v=1";
 import { createModHub } from "./mod-ui.js?v=6";
 import { createConvoyHub } from "./convoy-ui.js?v=2";
@@ -1407,20 +1431,51 @@ promotionForm.addEventListener("submit", async event => {
   }
 });
 
+// Remove requests from the operational lists while retaining a private audit/archive copy.
+let requestDeleteUid="",requestDeleteBusy=false;
+function resetRequestDeletion(){
+  requestDeleteUid="";requestDeleteBusy=false;
+  for(const id of ["my-promotion-requests","all-promotion-requests","my-leave-requests","all-leave-requests"])document.getElementById(id).replaceChildren();
+  for(const id of ["promotion-review-panel","leave-review-panel"])document.getElementById(id).style.display="none";
+  for(const id of ["promotion-review-status","leave-review-status","promotion-request-status","leave-request-status"])document.getElementById(id).textContent="";
+}
+function appendRequestDelete(card,type,id,data,statusNode){
+  const uid=auth.currentUser?.uid;
+  if(!uid||uid!==requestDeleteUid)return;
+  const button=document.createElement("button");
+  button.type="button";button.className="secondary";button.style.cssText="width:auto;color:#ffaaaa;border-color:#97545c;margin-top:10px";button.textContent="DELETE REQUEST";
+  button.addEventListener("click",async()=>{
+    if(requestDeleteBusy||uid!==auth.currentUser?.uid||uid!==requestDeleteUid)return;
+    if(!window.confirm("Delete this "+type+" request for "+(data.memberName||"this member")+"? It will disappear from the request and personnel views. A private archived copy will be retained for audit/recovery. Existing rank and leave status will not change."))return;
+    requestDeleteBusy=true;
+    card.querySelectorAll("button").forEach(b=>b.disabled=true);
+    statusNode.textContent="Deleting request…";
+    try{
+      await manageLeadership({operation:"deleteMemberRequest",type,id,expectedStatus:data.status||"Pending"});
+      if(auth.currentUser?.uid!==uid)return;
+      if(type==="promotion"){await loadMyPromotionRequests();await loadAllPromotionRequests();}
+      else{await loadMyLeaveRequests();await loadAllLeaveRequests();}
+      if(auth.currentUser?.uid===uid)statusNode.textContent="Request deleted from active records.";
+    }catch(e){if(auth.currentUser?.uid===uid){statusNode.textContent=e?.message||"Unable to delete the request.";card.querySelectorAll("button").forEach(b=>b.disabled=false);}}
+    finally{if(auth.currentUser?.uid===uid)requestDeleteBusy=false;}
+  });
+  card.append(button);
+}
 async function loadMyPromotionRequests() {
   const list = document.getElementById("my-promotion-requests");
   const user = auth.currentUser;
   if (!list || !user) return;
   try {
     const snapshot = await getDocs(query(collection(db, "promotionRequests"), where("uid", "==", user.uid)));
+    if(auth.currentUser?.uid!==user.uid)return;
     list.replaceChildren();
     if (snapshot.empty) {
       list.innerHTML = '<div class="empty-state">You have not submitted any promotion requests yet.</div>';
       return;
     }
-    snapshot.docs.map(item => item.data())
-      .sort((a,b) => (b.submittedAt?.seconds || 0) - (a.submittedAt?.seconds || 0))
-      .forEach(data => {
+    snapshot.docs.map(item => ({id:item.id,data:item.data()}))
+      .sort((a,b) => (b.data.submittedAt?.seconds || 0) - (a.data.submittedAt?.seconds || 0))
+      .forEach(({id,data}) => {
         const card = document.createElement("article");
         card.className = "training-record";
         const heading = document.createElement("h3");
@@ -1430,9 +1485,11 @@ async function loadMyPromotionRequests() {
         const state = document.createElement("p");
         state.textContent = "Status: " + (data.status || "Pending") + (data.reviewNotes ? " · Review notes: " + data.reviewNotes : "");
         card.append(heading, details, state);
+        appendRequestDelete(card,"promotion",id,data,document.getElementById("promotion-request-status"));
         list.appendChild(card);
       });
   } catch (error) {
+    if(auth.currentUser?.uid!==user.uid)return;
     console.error("Unable to load promotion requests:", error);
     list.innerHTML = '<div class="empty-state">Unable to load your promotion requests. Check the promotionRequests security rules.</div>';
   }
@@ -1442,11 +1499,13 @@ async function loadAllPromotionRequests() {
   const panel = document.getElementById("promotion-review-panel");
   const list = document.getElementById("all-promotion-requests");
   const statusNode = document.getElementById("promotion-review-status");
-  if (!panel || !list || !(trainingIsExecutive || trainingIsHR)) return;
+  const user=auth.currentUser;
+  if (!user || !panel || !list || !(trainingIsExecutive || trainingIsHR)) return;
   panel.style.display = "block";
   list.innerHTML = '<div class="empty-state">Loading promotion requests…</div>';
   try {
     const snapshot = await getDocs(collection(db, "promotionRequests"));
+    if(auth.currentUser?.uid!==user.uid)return;
     const requests = snapshot.docs.map(item => ({id:item.id,data:item.data()}))
       .sort((a,b) => (b.data.submittedAt?.seconds || 0) - (a.data.submittedAt?.seconds || 0));
     list.replaceChildren();
@@ -1507,9 +1566,11 @@ async function loadAllPromotionRequests() {
         actions.append(approve, reject);
         card.appendChild(actions);
       }
+      appendRequestDelete(card,"promotion",id,data,statusNode);
       list.appendChild(card);
     });
   } catch (error) {
+    if(auth.currentUser?.uid!==user.uid)return;
     console.error("Unable to load promotion requests:", error);
     list.innerHTML = '<div class="empty-state">Unable to load requests. HR / executive Firestore read permissions are required.</div>';
   }
@@ -1519,11 +1580,13 @@ async function loadAllLeaveRequests() {
   const panel = document.getElementById("leave-review-panel");
   const list = document.getElementById("all-leave-requests");
   const statusNode = document.getElementById("leave-review-status");
-  if (!panel || !list || !(trainingIsExecutive || trainingIsHR)) return;
+  const user=auth.currentUser;
+  if (!user || !panel || !list || !(trainingIsExecutive || trainingIsHR)) return;
   panel.style.display = "block";
   list.innerHTML = '<div class="empty-state">Loading leave requests…</div>';
   try {
     const snapshot = await getDocs(collection(db, "leaveRequests"));
+    if(auth.currentUser?.uid!==user.uid)return;
     const requests = snapshot.docs.map(item => ({id:item.id,data:item.data()}))
       .sort((a,b) => (b.data.submittedAt?.seconds || 0) - (a.data.submittedAt?.seconds || 0));
     list.replaceChildren();
@@ -1584,9 +1647,11 @@ async function loadAllLeaveRequests() {
         actions.append(approve,reject);
         card.appendChild(actions);
       }
+      appendRequestDelete(card,"leave",id,data,statusNode);
       list.appendChild(card);
     });
   } catch(error) {
+    if(auth.currentUser?.uid!==user.uid)return;
     console.error("Unable to load all leave requests:",error);
     list.innerHTML = '<div class="empty-state">Unable to load requests. HR / executive Firestore read permissions are required.</div>';
   }
@@ -1599,6 +1664,7 @@ async function loadMyLeaveRequests() {
   try {
     const requestsQuery = query(collection(db, "leaveRequests"), where("uid", "==", user.uid));
     const snapshot = await getDocs(requestsQuery);
+    if(auth.currentUser?.uid!==user.uid)return;
     list.replaceChildren();
     if (snapshot.empty) { list.innerHTML = '<div class="empty-state">You have not submitted any leave requests yet.</div>'; return; }
     snapshot.docs
@@ -1615,9 +1681,11 @@ async function loadMyLeaveRequests() {
         const statusLine = document.createElement("p");
         statusLine.textContent = "Status: " + (data.status || "Pending").replace(/_/g, " ");
         card.append(heading, details, statusLine);
+        appendRequestDelete(card,"leave",item.id,data,document.getElementById("leave-request-status"));
         list.appendChild(card);
       });
   } catch (error) {
+    if(auth.currentUser?.uid!==user.uid)return;
     console.error("Unable to load leave requests:", error);
     list.innerHTML = '<div class="empty-state">Unable to load your leave requests. Check the leaveRequests security rules.</div>';
   }
@@ -4045,6 +4113,7 @@ async function loadMyTruckyStats(uid) {
 onAuthStateChanged(auth, async (user) => {
   resetEmployeeIds();
   resetPersonnel();
+  resetRequestDeletion();
   clearDepartmentReports();
   resetHandbook();
   fleetHub.reset();
@@ -4122,6 +4191,7 @@ onAuthStateChanged(auth, async (user) => {
     const personnelManager=["admin","coo","hr","chro","director_operations","operations_manager","department_manager","trainer"].includes(leadershipData?.role);
     const reportRole=leadershipData?.role;
     const reportMember=driverSnap.size===1&&["active","approved","probation","on leave"].includes(String(driverSnap.docs[0].data().status||driverSnap.docs[0].data().driverStatus||"").trim().toLowerCase());
+    requestDeleteUid=reportMember&&["admin","coo","hr","chro"].includes(reportRole)?user.uid:"";
     dr("nav").hidden=!(reportMember&&(["admin","coo","hr","chro","director_operations","operations_manager","cpro"].includes(reportRole)||(reportRole==="department_manager"&&["Operations","Training","Human Resources","Fleet Management","Safety & Compliance","Recruitment","Public Relations"].includes(leadershipData?.department))));
     pf("nav").hidden=!personnelManager;
     pf("self-nav").hidden=personnelManager||driverSnap.empty;
