@@ -370,6 +370,7 @@ body.authenticated .panel{width:100%;padding:26px}
         <button type="button" data-view="applications" id="applications-nav" style="display:none">Applications <span id="applications-pending-count" class="applications-count" hidden></span></button>
         <button type="button" data-view="drivers" id="drivers-nav" style="display:none">Driver / Department Management</button>
         <button type="button" data-view="personnel" id="personnel-nav" hidden>Employee Personnel Files</button>
+        <button type="button" data-view="department-reports" id="dept-report-nav" hidden>Department Reports</button>
         <button type="button" data-view="employee-ids" id="employee-id-nav" hidden>Employee ID Tracker</button>
         <button type="button" data-view="executive" id="executive-nav" hidden>Executive Dashboard</button>
         <button type="button" data-view="leadership" id="leadership-nav" style="display:none">Executive Administration</button>
@@ -476,6 +477,37 @@ body.authenticated .panel{width:100%;padding:26px}
       <nav id="personnel-tabs" aria-label="Personnel file sections" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px"></nav>
       <div id="personnel-detail"></div>
     </div>
+  </section>
+
+  <section id="view-department-reports" class="dash-section">
+    <h2>Department Reports</h2>
+    <p class="muted">Weekly department updates for leadership. Reporting weeks run Monday–Sunday (Eastern time).</p>
+    <article class="dash-card">
+      <div class="profile-grid">
+        <div><label for="dept-report-week">Reporting week</label><select id="dept-report-week"></select></div>
+        <div><label for="dept-report-department">Department</label><select id="dept-report-department"></select></div>
+      </div>
+      <button type="button" id="dept-report-refresh" class="secondary" style="width:auto;margin:12px 0">REFRESH REPORTS</button>
+      <p id="dept-report-status" role="status" aria-live="polite" class="muted"></p>
+      <div id="dept-report-overview"></div>
+    </article>
+    <article class="dash-card">
+      <div id="dept-report-detail"></div>
+      <form id="dept-report-form" hidden>
+        <p class="muted">Submit one official report per department and week. Do not include personal details, confidential HR case notes, or passwords. Submitted reports are retained and cannot be edited.</p>
+        <label for="dept-report-summary">Executive summary (required)</label>
+        <textarea id="dept-report-summary" required maxlength="3000" rows="3"></textarea>
+        <label for="dept-report-achievements">Achievements this week</label>
+        <textarea id="dept-report-achievements" maxlength="3000" rows="3"></textarea>
+        <label for="dept-report-concerns">Issues and risks</label>
+        <textarea id="dept-report-concerns" maxlength="3000" rows="3"></textarea>
+        <label for="dept-report-priorities">Next-week priorities (required)</label>
+        <textarea id="dept-report-priorities" required maxlength="3000" rows="3"></textarea>
+        <label for="dept-report-support">Support or decisions needed</label>
+        <textarea id="dept-report-support" maxlength="3000" rows="3"></textarea>
+        <button type="submit" id="dept-report-submit">SUBMIT WEEKLY REPORT</button>
+      </form>
+    </article>
   </section>
 
   <section id="view-employee-ids" class="dash-section">
@@ -3598,6 +3630,99 @@ async function loadPersonnel(){
 pf("search").addEventListener("input",pfRenderList);
 pf("refresh").addEventListener("click",loadPersonnel);
 
+const dr=id=>document.getElementById("dept-report-"+id);
+const drFields={summary:"Executive summary",achievements:"Achievements this week",concerns:"Issues and risks",priorities:"Next-week priorities",support:"Support or decisions needed"};
+let drEpoch=0,drSeq=0,drData=null,drBusy=false;
+function clearDepartmentReports(){
+  drEpoch++;drSeq++;drData=null;drBusy=false;
+  dr("nav").hidden=true;dr("week").replaceChildren();dr("department").replaceChildren();
+  dr("overview").replaceChildren();dr("detail").replaceChildren();dr("form").reset();
+  dr("form").hidden=true;dr("status").textContent="";dr("refresh").disabled=false;dr("submit").disabled=false;dr("department").disabled=false;dr("week").disabled=false;
+}
+function drWeekLabel(week){
+  const start=new Date(week+"T00:00:00Z"),end=new Date(+start+6*86400000);
+  const format=d=>d.toLocaleDateString("en-US",{timeZone:"UTC",month:"short",day:"numeric",year:"numeric"});
+  return format(start)+" – "+format(end);
+}
+function drRender(){
+  dr("detail").replaceChildren();dr("form").hidden=true;dr("form").reset();
+  if(!drData)return;
+  const item=drData.reports.find(x=>x.department===dr("department").value);
+  if(!item)return;
+  const report=item.report,holder=dr("detail");
+  holder.append(pfNode("h3",item.department+" · "+drWeekLabel(drData.week)));
+  holder.append(pfNode("p","Current linked active/approved staff in department: "+item.staffCount,"muted"));
+  if(!report){
+    holder.append(pfNode("p","No report has been submitted for this week.","muted"));
+    dr("form").hidden=false;return;
+  }
+  holder.append(pfFields({status:report.acknowledgedAt?"Acknowledged":"Submitted",submittedBy:report.submittedBy,submittedAt:report.submittedAt?new Date(report.submittedAt).toLocaleString():"",linkedStaffAtSubmission:report.staffCount,acknowledgedBy:report.acknowledgedBy,acknowledgedAt:report.acknowledgedAt?new Date(report.acknowledgedAt).toLocaleString():""}));
+  for(const [key,label] of Object.entries(drFields)){
+    const p=pfNode("p",report[key]||"None reported");p.style.whiteSpace="pre-wrap";p.style.overflowWrap="anywhere";
+    holder.append(pfNode("h4",label),p);
+  }
+  if(drData.executive&&!report.acknowledgedAt){
+    const b=pfNode("button","ACKNOWLEDGE REPORT","secondary");b.type="button";b.style.width="auto";b.addEventListener("click",()=>drWrite("ackDepartmentReport"));holder.append(b);
+  }
+}
+async function loadDepartmentReports(week=dr("week").value){
+  const epoch=drEpoch,seq=++drSeq,uid=auth.currentUser?.uid;
+  const live=()=>uid&&uid===auth.currentUser?.uid&&epoch===drEpoch&&seq===drSeq;
+  const oldDept=dr("department").value;
+  drData=null;dr("overview").replaceChildren();drRender();dr("refresh").disabled=true;dr("department").disabled=true;dr("week").disabled=true;
+  dr("status").textContent="Loading department reports…";
+  try{
+    const {data}=await manageLeadership({operation:"departmentReports",...(week?{week}:{})});
+    if(!live())return;
+    drData=data;
+    dr("week").replaceChildren();
+    for(let i=0;i<=52;i++){
+      const value=new Date(+new Date(data.currentWeek+"T00:00:00Z")-i*7*86400000).toISOString().slice(0,10);
+      const option=pfNode("option",drWeekLabel(value));option.value=value;dr("week").append(option);
+    }
+    dr("week").value=data.week;
+    dr("department").replaceChildren();
+    let submitted=0,acknowledged=0;
+    for(const item of data.reports){
+      const option=pfNode("option",item.department);option.value=item.department;dr("department").append(option);
+      if(item.report)submitted++;if(item.report?.acknowledgedAt)acknowledged++;
+    }
+    if(data.reports.some(x=>x.department===oldDept))dr("department").value=oldDept;
+    dr("overview").append(pfFields({departments:data.reports.length,submitted,awaitingReview:submitted-acknowledged,acknowledged,notSubmitted:data.reports.length-submitted}));
+    for(const item of data.reports){
+      const row=pfNode("button",item.department+" — "+(item.report?.acknowledgedAt?"Acknowledged":item.report?"Submitted":"Not submitted"),"secondary");
+      row.type="button";row.style.cssText="width:auto;text-align:left;margin:4px 6px 4px 0";
+      row.addEventListener("click",()=>{if(drBusy)return;dr("department").value=item.department;drRender();});dr("overview").append(row);
+    }
+    drRender();dr("status").textContent="Reports loaded.";
+  }catch(e){if(live())dr("status").textContent=e?.message||"Reports unavailable. Contact URF leadership.";}
+  finally{if(live()){dr("refresh").disabled=false;dr("department").disabled=false;dr("week").disabled=false;}}
+}
+async function drWrite(operation){
+  if(drBusy||!drData)return;
+  const uid=auth.currentUser?.uid,epoch=drEpoch,seq=drSeq,department=dr("department").value,week=drData.week;
+  const live=()=>uid&&uid===auth.currentUser?.uid&&epoch===drEpoch&&seq===drSeq;
+  const payload={operation,department,week};
+  if(operation==="submitDepartmentReport"){
+    if(!dr("form").reportValidity())return;
+    for(const key of Object.keys(drFields))payload[key]=dr(key).value;
+    if(!confirm("Submit the official "+department+" report for "+drWeekLabel(week)+"? It cannot be edited after submission."))return;
+  }else if(!confirm("Acknowledge this department report as reviewed?"))return;
+  drBusy=true;dr("submit").disabled=true;dr("refresh").disabled=true;dr("department").disabled=true;dr("week").disabled=true;
+  dr("status").textContent="Saving report…";
+  try{
+    await manageLeadership(payload);
+    if(!live())return;
+    await loadDepartmentReports(week);
+    if(auth.currentUser?.uid===uid&&epoch===drEpoch)dr("status").textContent=operation==="submitDepartmentReport"?"Report submitted successfully.":"Report acknowledged.";
+  }catch(e){if(live())dr("status").textContent=e?.message||"Unable to save. Refresh to check whether the report was recorded.";}
+  finally{if(auth.currentUser?.uid===uid&&epoch===drEpoch){drBusy=false;dr("submit").disabled=false;dr("refresh").disabled=false;dr("department").disabled=false;dr("week").disabled=false;}}
+}
+dr("refresh").addEventListener("click",()=>loadDepartmentReports());
+dr("week").addEventListener("change",()=>loadDepartmentReports());
+dr("department").addEventListener("change",drRender);
+dr("form").addEventListener("submit",event=>{event.preventDefault();drWrite("submitDepartmentReport");});
+
 // Category disclosures keep the existing data-view buttons and permission checks.
 const dashboardNav = document.querySelector(".dashboard-nav");
 const dashboardGroups = [...dashboardNav.querySelectorAll(".dashboard-nav-group")];
@@ -3668,6 +3793,7 @@ dashboardItems.forEach(button => {
     if(target==="my-awards") awardsHub.loadMine();
     if(target==="applications") loadApplications();
     if(target==="handbook") void loadHandbook();
+    if(target==="department-reports") void loadDepartmentReports();
     if(target==="employee-ids") void loadEmployeeIds();
     if(target==="personnel") void loadPersonnel();
     else { pfSeq++;pfFile=null;pfMembers=[];pfRenderFile();pfRenderList(); }
@@ -3919,6 +4045,7 @@ async function loadMyTruckyStats(uid) {
 onAuthStateChanged(auth, async (user) => {
   resetEmployeeIds();
   resetPersonnel();
+  clearDepartmentReports();
   resetHandbook();
   fleetHub.reset();
   awardsHub.reset();
@@ -3993,6 +4120,9 @@ onAuthStateChanged(auth, async (user) => {
     loginView.classList.add("hide");signedView.classList.add("show");
     void loadHandbook();
     const personnelManager=["admin","coo","hr","chro","director_operations","operations_manager","department_manager","trainer"].includes(leadershipData?.role);
+    const reportRole=leadershipData?.role;
+    const reportMember=driverSnap.size===1&&["active","approved","probation","on leave"].includes(String(driverSnap.docs[0].data().status||driverSnap.docs[0].data().driverStatus||"").trim().toLowerCase());
+    dr("nav").hidden=!(reportMember&&(["admin","coo","hr","chro","director_operations","operations_manager","cpro"].includes(reportRole)||(reportRole==="department_manager"&&["Operations","Training","Human Resources","Fleet Management","Safety & Compliance","Recruitment","Public Relations"].includes(leadershipData?.department))));
     pf("nav").hidden=!personnelManager;
     pf("self-nav").hidden=personnelManager||driverSnap.empty;
     employeeIds("nav").hidden=!EMPLOYEE_ID_MANAGERS.has(leadershipData?.role);
