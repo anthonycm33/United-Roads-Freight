@@ -98,7 +98,7 @@ export function createAwardsHub({auth, manageLeadership}) {
       canReview=result.canReview===true;records=Array.isArray(result.awards)?result.awards:[];drivers=Array.isArray(result.drivers)?result.drivers:[];catalog=Array.isArray(result.catalog)?result.catalog:[];
       fillSelect($("award-member"),memberOptions(),"Select a Driver Hub member",previousMember);
       fillSelect($("award-filter-driver"),memberOptions(),"All members (latest 250)",filter);
-      fillSelect($("award-type"),catalog.map(a=>({value:a.code,label:a.category+" · "+a.title})),"Select an award",previousType);
+      fillSelect($("award-type"),catalog.filter(a=>!a.code.startsWith("referral-")).map(a=>({value:a.code,label:a.category+" · "+a.title})),"Select an award",previousType);
       $("award-submit-mode").hidden=!canReview;$("award-mode").value="nominate";
       put("award-management-access",canReview?"Nominate, issue, approve, deny or revoke awards.":"Nominate awards for review by authorized leadership.");
       updateAwardType();renderRecords();put("award-list-status",result.recentOnly?"Showing up to 250 latest records. Select a member to view their full award history.":"Showing this member’s full award history.");return true;
