@@ -1,5 +1,6 @@
 "use strict";
 const { createHash } = require("node:crypto");
+const { MILESTONES } = require("./referrals");
 const AWARD_OPERATIONS = new Set(["awardsMine", "awardsList", "awardsSubmit", "awardsReview"]);
 const REVIEW_ROLES = new Set(["admin","coo","hr","chro","director_operations","operations_manager"]);
 const CATALOG = Object.freeze([
@@ -11,6 +12,7 @@ const CATALOG = Object.freeze([
   ["recruiter-month","Recruiter of the Month","Performance","Quality recruitment and member retention.",true],
   ...[[10000,"Bronze Mileage Award"],[25000,"Silver Mileage Award"],[50000,"Gold Mileage Award"],[100000,"Platinum Mileage Award"],[250000,"Diamond Mileage Award"],[500000,"Elite Mileage Award"],[1000000,"Million Mile Club"]].map(([n,title])=>["miles-"+n,title,"Mileage",n.toLocaleString("en-US")+" verified lifetime miles.",false]),
   ...[["30-days","30-Day Service Award"],["90-days","90-Day Service Award"],["6-months","6-Month Service Award"],["1-year","1-Year Service Award"],["2-years","2-Year Service Award"],["3-years","3-Year Service Award"],["5-years","5-Year Service Award"]].map(([id,title])=>["service-"+id,title,"Service","Verified continuous company membership for "+id.replaceAll("-"," ")+".",false]),
+  ...MILESTONES.map(([n,code,title])=>[code,title,"Recruitment",n+" HR-verified successful referrals.",false]),
   ["founding-member","Founding Member Award","Service","Verified founding member of United Roads Freight.",false]
 ].map(([code,title,category,criteria,repeatable])=>Object.freeze({code,title,category,criteria,repeatable})));
 const BY_CODE = new Map(CATALOG.map(a=>[a.code,a]));
@@ -51,6 +53,7 @@ async function handleAwardsOperation(request,{db,FieldValue,HttpsError}) {
     if(driverDocId.includes("/"))fail("invalid-argument","Invalid member.");
     const award=BY_CODE.get(input.awardCode);
     if(!award)fail("invalid-argument","Choose a valid award.");
+    if(award.code.startsWith("referral-"))fail("failed-precondition","Recruitment milestone awards are issued only through verified referrals.");
     const reason=required(input.reason,"Reason and evidence",500);
     const mode=input.mode;
     if(!["nominate","issue"].includes(mode))fail("invalid-argument","Choose a nomination or direct award.");
