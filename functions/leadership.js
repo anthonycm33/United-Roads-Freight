@@ -11,6 +11,7 @@ const { handlePersonnel } = require("./personnel");
 const { handleDepartmentReports } = require("./departmentReports");
 const { handleRequestDeletion } = require("./requestDeletion");
 const { handleReferral } = require("./referrals");
+const { handleTestimonials } = require("./testimonials");
 const { handleApplication } = require("./applicationSubmission");
 const { handleHandbookOperation } = require("./handbook");
 const { EMPLOYEE_ID_OPERATIONS,handleEmployeeIdOperation } = require("./employeeIds");
@@ -85,7 +86,7 @@ exports.manageLeadership = onCall({
   try {
   const data = request.data || {};
   const operation = data.operation;
-  // The only unauthenticated operation: a read-only allowlisted public projection.
+  // Public leadership: a read-only allowlisted public projection.
   if (operation === "publicLeadership") {
     try {
       if (publicLeadershipCache && Date.now() < publicLeadershipExpires) return { members: publicLeadershipCache };
@@ -102,6 +103,7 @@ exports.manageLeadership = onCall({
       throw new HttpsError("unavailable", "The public leadership directory is temporarily unavailable.");
     }
   }
+  if (["publicTestimonials","testimonialMine","testimonialList","testimonialSubmit","testimonialWithdraw","testimonialModerate"].includes(operation)) return await handleTestimonials(request, { db, FieldValue, HttpsError });
   if (operation === "referralApplication") return await handleApplication(request, { db, FieldValue, HttpsError });
   if (["referralDashboard","referralReviewList","referralQualify"].includes(operation)) return await handleReferral(request, { db, FieldValue, HttpsError });
   if (operation === "deleteMemberRequest") return await handleRequestDeletion(request, { db, FieldValue, HttpsError });

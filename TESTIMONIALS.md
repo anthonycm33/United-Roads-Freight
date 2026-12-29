@@ -1,0 +1,6 @@
+# URF driver testimonials
+- Driver Center → Driver Reviews: uniquely linked approved active members can submit one 1–5 star testimonial per account, using their member profile display name or "URF Driver" (default). Public consent is explicit; submissions and updates await moderation.
+- CEO (admin), COO, CHRO/HR, CPRO and PR department managers can moderate, but not their own review. Reject/unpublish requires a content policy reason, not a low score.
+- Private Firestore collection `driverTestimonials` remains inaccessible directly to clients under the default-deny rules. Operations use the existing manageLeadership callable with server-side membership/role checks; the public operation emits only rating, testimonial text, public display name and publication date for approved, consenting, currently active members.
+- The homepage shows up to 12 newest eligible testimonials, without invented reviews or aggregate ratings. The Write a review link opens Driver Hub; no intrusive popup. Updates/withdrawal hide the previous version. A 15-second server instance cache and 60-second homepage refresh can briefly delay display changes.
+- Local mock tests: `node --test functions/testimonials.test.js`. No live testimonial test records are created.
