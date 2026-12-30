@@ -11,6 +11,7 @@ const { handlePersonnel } = require("./personnel");
 const { handleDepartmentReports } = require("./departmentReports");
 const { handleRequestDeletion } = require("./requestDeletion");
 const { handleReferral } = require("./referrals");
+const { handlePerformance } = require("./performance");
 const { handleTestimonials } = require("./testimonials");
 const { handleApplication } = require("./applicationSubmission");
 const { handleHandbookOperation } = require("./handbook");
@@ -103,6 +104,7 @@ exports.manageLeadership = onCall({
       throw new HttpsError("unavailable", "The public leadership directory is temporarily unavailable.");
     }
   }
+  if (["performanceRoster","performanceDetail"].includes(operation)) return await handlePerformance(request, { db, HttpsError });
   if (["publicTestimonials","testimonialMine","testimonialList","testimonialSubmit","testimonialWithdraw","testimonialModerate"].includes(operation)) return await handleTestimonials(request, { db, FieldValue, HttpsError });
   if (operation === "referralApplication") return await handleApplication(request, { db, FieldValue, HttpsError });
   if (["referralDashboard","referralReviewList","referralQualify"].includes(operation)) return await handleReferral(request, { db, FieldValue, HttpsError });
