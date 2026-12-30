@@ -264,6 +264,7 @@ body.authenticated .panel{width:100%;padding:26px}
 #view-mods select{width:100%;padding:12px;border-radius:7px;border:1px solid #435873;background:#081321;color:#fff;font:inherit}
 </style>
 <style>[id^="handbook-"][hidden]{display:none!important}</style>
+<style>#view-performance [hidden]{display:none!important}.performance-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:16px 0}.performance-controls>div{flex:1;min-width:190px}.performance-controls select{margin:0}.performance-person{margin:14px 0}.performance-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.performance-wide{grid-column:1/-1}.performance-games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.performance-game{padding:14px;background:#101c2a;border:1px solid var(--line);border-radius:8px}.performance-game h4{margin:0 0 10px}.performance-value{font-size:22px;display:block;overflow-wrap:anywhere;color:var(--text,#fff);margin:8px 0}.performance-tile progress{width:100%;height:9px;accent-color:#358bea}.performance-tile p{overflow-wrap:anywhere}@media(max-width:850px){.performance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.performance-grid,.performance-games{grid-template-columns:1fr}}</style>
 <style>[id^="employee-id-"][hidden],#view-referrals [hidden],#view-testimonials [hidden]{display:none!important}</style>
 </head>
 <body class="urf-hub">
@@ -356,6 +357,7 @@ body.authenticated .panel{width:100%;padding:26px}
         <button type="button" data-view="personnel" id="personnel-self-nav" hidden>My Personnel File</button>
         <button type="button" data-view="my-awards">My Awards</button>
         <button type="button" data-view="referrals" id="referral-nav" hidden>Driver Referrals</button>
+        <button type="button" data-view="performance" id="performance-nav" hidden>My Performance</button>
         <button type="button" data-view="testimonials" id="testimonial-nav" hidden>Driver Reviews</button>
         <button type="button" data-view="training">Training</button>
         <button type="button" id="handbook-nav" data-view="handbook" hidden>Company Handbook</button>
@@ -751,6 +753,21 @@ body.authenticated .panel{width:100%;padding:26px}
 <button id="announcement-save" type="submit">PUBLISH ANNOUNCEMENT</button><button id="announcement-cancel" class="secondary" type="button" style="display:none">CANCEL EDIT</button></form>
 <p id="announcement-form-status" class="status" role="status"></p></div>
 <div id="announcement-feed" class="training-records"><div class="empty-state">Loading company announcements…</div></div></section>
+  <section id="view-performance" class="dash-section">
+    <h2>Driver Performance Dashboard</h2>
+    <p class="muted">Your verified driving activity, training, qualifications, assigned equipment and recognition. URF does not use mandatory mileage quotas or automated performance rankings.</p>
+    <div class="performance-controls">
+      <div id="performance-scope" hidden>
+        <label for="performance-selector" id="performance-scope-label">Select a member</label>
+        <select id="performance-selector"></select>
+      </div>
+      <button id="performance-refresh" type="button" class="secondary" style="width:auto">REFRESH PERFORMANCE</button>
+    </div>
+    <p id="performance-status" class="muted" role="status"></p>
+    <div id="performance-person" class="performance-person"></div>
+    <div id="performance-metrics" class="performance-grid"></div>
+  </section>
+
   <section id="view-testimonials" class="dash-section">
     <h2>Driver Reviews</h2>
     <p class="muted">Share your honest experience with URF. Reviews of any rating are welcome and will appear on the public homepage only after leadership checks them for authenticity, privacy and respectful content.</p>
@@ -1231,6 +1248,7 @@ body.authenticated .panel{width:100%;padding:26px}
 </main>
 <footer class="foot">United Roads Freight · United in Strength. Driven by Reliability. Delivered with Excellence.</footer>
 <script type="module">
+import { createPerformanceHub } from "./performance-ui.js?v=1";
 import { createTestimonialsHub } from "./testimonials-ui.js?v=1";
 import { createReferralHub } from "./referrals-ui.js?v=1";
 import { createFleetHub } from "./fleet-ui.js?v=4";
@@ -1285,6 +1303,7 @@ const db = getFirestore(app);
 const functions = getFunctions(app, "us-central1");
 const manageLeadership = httpsCallable(functions, "manageLeadership");
 const testimonialsHub=createTestimonialsHub({auth,manageLeadership});
+const performanceHub=createPerformanceHub({auth,manageLeadership});
 const referralHub=createReferralHub({auth,manageLeadership});
 const fleetHub = createFleetHub({ auth, manageLeadership });
 const awardsHub = createAwardsHub({ auth, manageLeadership });
@@ -3931,6 +3950,7 @@ dashboardItems.forEach(button => {
     if(target==="applications") loadApplications();
     if(target==="referrals") void referralHub.open();
     if(target==="testimonials") void testimonialsHub.open();
+    if(target==="performance") void performanceHub.open();
     if(target==="handbook") void loadHandbook();
     if(target==="department-reports") void loadDepartmentReports();
     if(target==="employee-ids") void loadEmployeeIds();
@@ -4187,6 +4207,7 @@ onAuthStateChanged(auth, async (user) => {
   resetRequestDeletion();
   referralHub.reset();
   testimonialsHub.reset();
+  performanceHub.reset();
   clearDepartmentReports();
   resetHandbook();
   fleetHub.reset();
@@ -4266,6 +4287,7 @@ onAuthStateChanged(auth, async (user) => {
     const reportMember=driverSnap.size===1&&["active","approved","probation","on leave"].includes(String(driverSnap.docs[0].data().status||driverSnap.docs[0].data().driverStatus||"").trim().toLowerCase());
     referralHub.authorize(user,reportMember);
     testimonialsHub.authorize(user,reportMember);
+    performanceHub.authorize(user,reportMember);
     requestDeleteUid=reportMember&&["admin","coo","hr","chro"].includes(reportRole)?user.uid:"";
     dr("nav").hidden=!(reportMember&&(["admin","coo","hr","chro","director_operations","operations_manager","cpro"].includes(reportRole)||(reportRole==="department_manager"&&["Operations","Training","Human Resources","Fleet Management","Safety & Compliance","Recruitment","Public Relations"].includes(leadershipData?.department))));
     pf("nav").hidden=!personnelManager;
