@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1424"><title>Staff &amp; Leadership Applications | United Roads Freight</title>
+<style>
+:root{color-scheme:dark;--bg:#080e18;--panel:#111e31;--line:#33465e;--blue:#1764b4;--muted:#aab6c7}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f7f9fc;font:16px/1.6 Arial,sans-serif}header{border-bottom:1px solid var(--line);padding:18px 0}nav,main{width:min(850px,92%);margin:auto}nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}a{color:#7bbaff}nav a{text-decoration:none;font-weight:bold}main{padding:35px 0 65px}h1{font-size:clamp(30px,5vw,48px);line-height:1.15;margin:12px 0}h2{margin:0 0 12px;font-size:23px}.muted{color:var(--muted)}.panel{margin-top:22px;padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:12px}label{display:block;font-weight:bold;font-size:14px;margin-top:15px}input,select,textarea{width:100%;border:1px solid #52667e;background:#0b1424;color:white;padding:12px;border-radius:6px;font:inherit}textarea{min-height:110px;resize:vertical}input[type=checkbox]{width:auto;vertical-align:middle}button{background:var(--blue);color:white;border:1px solid #3989e6;padding:13px 20px;border-radius:6px;font:bold 15px Arial;cursor:pointer;margin-top:20px}button:disabled{opacity:.5;cursor:not-allowed}.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.opening{padding:12px 0;border-bottom:1px solid var(--line)}.opening:last-child{border:0}.opening p{margin:4px 0}.trap{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}[hidden]{display:none!important}@media(max-width:600px){.cols{grid-template-columns:1fr}.panel{padding:16px}}
+</style></head><body>
+<header><nav><a href="index.html">United Roads Freight</a><div><a href="recruitment.html">Driver applications</a> · <a href="driver-hub.html">Driver Hub</a></div></nav></header>
+<main><p class="muted">URF RECRUITMENT</p><h1>Staff &amp; Leadership Applications</h1><p>Help build a professional, fleet-based virtual trucking company. Applicants must be 18 or older. After the Head of ETS Operations is appointed, new staff begin as Trainers or Recruiters.</p>
+<section class="panel"><h2>Current openings</h2><div id="openings" role="status">Loading available positions…</div><button type="button" id="refresh">Refresh openings</button></section>
+<form id="application" class="panel" hidden><h2>Apply for a staff position</h2>
+<div class="cols"><div><label for="positionId">Position</label><select id="positionId" name="positionId" required></select></div><div><label for="division">Division</label><select id="division" name="division" required></select></div><div><label for="name">Name</label><input id="name" name="name" required maxlength="100" autocomplete="name"></div><div><label for="discord">Discord username</label><input id="discord" name="discord" required maxlength="100"></div><div><label for="email">Email</label><input id="email" name="email" type="email" required maxlength="254" autocomplete="email"></div><div><label for="availability">Availability (include time zone)</label><input id="availability" name="availability" required maxlength="500"></div></div>
+<label for="experience">Previous trucking simulator, VTC or leadership experience</label><textarea id="experience" name="experience" maxlength="2000" required></textarea>
+<label for="motivation">Why do you want to join URF staff?</label><textarea id="motivation" name="motivation" maxlength="2000" required></textarea>
+<label for="qualifications">What skills and qualifications would you bring?</label><textarea id="qualifications" name="qualifications" maxlength="2000" required></textarea>
+<label for="goals">What would you accomplish in this position?</label><textarea id="goals" name="goals" maxlength="2000" required></textarea>
+<div class="trap" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<label><input type="checkbox" name="adult" required> I am 18 years of age or older.</label>
+<label><input type="checkbox" name="consent" required> I confirm my information is accurate and consent to authorized URF leadership reviewing it and contacting me about this application.</label>
+<p class="muted">Applications are private. Approval does not automatically create a Driver Hub account or grant staff access.</p><button id="submit" type="submit">Submit staff application</button></form>
+<p id="message" role="status" aria-live="polite"></p><p class="muted">Questions? <a href="https://discord.gg/QnFbwR48MJ">Contact our recruitment team on Discord.</a></p></main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
+const app=initializeApp({apiKey:"AIzaSyA3KQV_l4SH5T2CNx5CA-P4HEo7GFa4sx4",authDomain:"united-roads-freight.firebaseapp.com",projectId:"united-roads-freight",storageBucket:"united-roads-freight.firebasestorage.app",messagingSenderId:"789022265142",appId:"1:789022265142:web:024f0e61fc9a4ae34bed97"});
+const call=httpsCallable(getFunctions(app,"us-central1"),"manageLeadership");
+const $=id=>document.getElementById(id), form=$("application");
+let positions=[],submitted=false;
+function updateDivision(){const p=positions.find(x=>x.id===$("positionId").value);$("division").replaceChildren(...(p?.divisions||[]).map(v=>new Option(v,v)));}
+$("positionId").addEventListener("change",updateDivision);
+async function refresh(){
+  $("refresh").disabled=true;$("openings").textContent="Loading available positions…";form.hidden=true;
+  try{
+    const previous=$("positionId").value;
+    positions=(await call({operation:"staffOpenings"})).data.positions||[];
+    $("openings").replaceChildren();
+    for(const p of positions){const card=document.createElement("article");card.className="opening";const title=document.createElement("strong");title.textContent=p.title+" · "+p.divisions.join(" / ");const desc=document.createElement("p");desc.textContent=p.description;card.append(title,desc);$("openings").append(card);}
+    if(!positions.length)$("openings").textContent="No staff positions are currently open. Check back later.";
+    $("positionId").replaceChildren(...positions.map(p=>new Option(p.title,p.id)));
+    if(positions.some(p=>p.id===previous))$("positionId").value=previous;
+    updateDivision();form.hidden=submitted||!positions.length;
+  }catch(e){$("openings").textContent="Openings could not be loaded. Please refresh or contact URF on Discord.";}
+  finally{$("refresh").disabled=false;}
+}
+$("refresh").onclick=refresh;
+form.addEventListener("submit",async e=>{
+  e.preventDefault();$("submit").disabled=true;$("refresh").disabled=true;$("message").textContent="Submitting…";
+  const data=Object.fromEntries(new FormData(form));data.adult=form.elements.adult.checked;data.consent=form.elements.consent.checked;
+  try{await call({operation:"staffApply",application:data});submitted=true;form.reset();form.hidden=true;$("message").textContent="Your application has been received. URF recruitment will contact you if further information or an interview is needed.";}
+  catch(e){$("message").textContent=["functions/invalid-argument","functions/resource-exhausted","functions/failed-precondition"].includes(e.code)?e.message:"Application could not be confirmed. Please try again or contact URF recruitment.";if(e.code==="functions/failed-precondition")await refresh();}
+  finally{$("submit").disabled=false;$("refresh").disabled=false;}
+});refresh();
+</script></body></html>

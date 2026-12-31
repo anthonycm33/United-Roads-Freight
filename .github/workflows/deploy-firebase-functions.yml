@@ -42,7 +42,7 @@ jobs:
         run: npm install
 
       - name: Test fleet management
-        run: node --test functions/fleet.test.js
+        run: node --test functions/fleet.test.js functions/staffApplications.test.js
 
       # The deployment account only manages the leadership callable; the HR
       # notification function and its Secret Manager binding are not needed.
@@ -56,3 +56,4 @@ jobs:
 
       - name: Allow browser access to callable endpoint
         run: gcloud run services add-iam-policy-binding manageleadership --region us-central1 --member=allUsers --role=roles/run.invoker --project united-roads-freight
+

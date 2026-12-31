@@ -130,6 +130,17 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Staff recruitment uses the validated manageLeadership callable only.
+    match /staffApplications/{applicationId} {
+      allow read, write: if false;
+    }
+    match /staffRecruitment/{documentId} {
+      allow read, write: if false;
+    }
+    match /staffApplicationRate/{documentId} {
+      allow read, write: if false;
+    }
+
     match /applications/{applicationId} {
       // Applicants use the authenticated driverApplication callable so that
       // private HR notes are never returned to an applicant.
@@ -295,3 +306,4 @@ service cloud.firestore {
     }
   }
 }
+
