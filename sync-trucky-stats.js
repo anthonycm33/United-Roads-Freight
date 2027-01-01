@@ -1,5 +1,6 @@
 
 const admin = require("firebase-admin");
+const {indexMembers,matchMember}=require("./functions/truckyMatch");
 
 const BASE = "https://e.truckyapp.com/api";
 const COMPANY_ID = "21594";
@@ -104,21 +105,6 @@ async function getCompletedJobs(gameId, dates) {
 }
 
 
-function extractSteamId(member) {
-  const candidates = [
-    member?.steam_profile?.steam_id,
-    member?.steam_profile?.external_user_id,
-    member?.steam?.external_user_id,
-    member?.steam?.steam_id,
-    member?.external_user_id
-  ];
-  for (const value of candidates) {
-    const id = value == null ? "" : String(value).trim();
-    if (/^\d{17}$/.test(id)) return id;
-  }
-  return "";
-}
-
 async function getAllCompanyMembers() {
   const members = [];
   let page = 1;
@@ -133,9 +119,11 @@ async function getAllCompanyMembers() {
     const result = await truckyGet(
       `/v1/company/${COMPANY_ID}/members?${params}`
     );
-    const rows = Array.isArray(result.data) ? result.data : [];
+    if(!Array.isArray(result.data))throw new Error("Unexpected Trucky member response; verification was not updated.");
+    const rows=result.data;
     members.push(...rows);
-    lastPage = Number(result.last_page || 1);
+    lastPage=Number(result.last_page||1);
+    if(!Number.isSafeInteger(lastPage)||lastPage<1||lastPage>20)throw new Error("Incomplete Trucky member pagination; verification was not updated.");
     page += 1;
   } while (page <= lastPage && page <= 20);
   return members;
@@ -151,7 +139,8 @@ async function getMemberStats(gameId, dates) {
   const result = await truckyGet(
     `/v2/company/${COMPANY_ID}/stats/members?${params}`
   );
-  return Array.isArray(result.members) ? result.members : [];
+  if(!Array.isArray(result.members))throw new Error("Unexpected Trucky member statistics response.");
+  return result.members;
 }
 
 async function syncIndividualDriverStats(db, dates) {
@@ -162,73 +151,52 @@ async function syncIndividualDriverStats(db, dates) {
     db.collection("drivers").get()
   ]);
 
-  const memberBySteamId = new Map();
-  for (const member of members) {
-    const steamId = extractSteamId(member);
-    if (steamId) memberBySteamId.set(steamId, member);
-  }
+  const memberBySteamId = indexMembers(members);
+  // A malformed API response or a response containing only rounded numeric
+  // Steam IDs must not invalidate the whole existing verified roster.
+  if(!memberBySteamId.size)throw new Error("Trucky member response contained no usable exact SteamIDs; verification was not updated.");
   const atsByUserId = new Map(atsRows.map(row => [String(row.user_id), row]));
-
-  const batch = db.batch();
-  let linked = 0;
-  let pending = 0;
-
-  for (const driverDoc of driversSnap.docs) {
-    const driver = driverDoc.data();
-    const steamId = String(driver.truckySteamId || "").trim();
-    if (!/^\d{17}$/.test(steamId)) continue;
-
-    const truckyMember = memberBySteamId.get(steamId);
-    const statsRef = db.collection("driverTruckyStats").doc(driver.authUid || driverDoc.id);
-
-    const prior = (await statsRef.get()).data();
-    const legacy = prior?.ets2 && !prior.legacyEts2Snapshot ? {legacyEts2Snapshot:{stats:prior.ets2,ats:prior.ats??null,month:prior.month??null,year:prior.year??null,updatedAt:prior.updatedAt??null}} : {};
-
-    if (!truckyMember) {
-      pending += 1;
-      batch.set(statsRef, {
-        ...legacy,
-        linkStatus: "pending_verification",
-        message: "Steam account has not yet been matched to a current Trucky company member.",
-        updatedAt: admin.firestore.FieldValue.serverTimestamp()
-      }, { merge: true });
-      continue;
-    }
-
-    const truckyUserId = truckyMember.id ?? truckyMember.user_id;
-    if (truckyUserId == null) {
-      pending += 1;
-      batch.set(statsRef, {
-        ...legacy,
-        linkStatus: "pending_verification",
-        message: "Trucky member record did not include a member ID.",
-        updatedAt: admin.firestore.FieldValue.serverTimestamp()
-      }, { merge: true });
-      continue;
-    }
-
-    const ats = atsByUserId.get(String(truckyUserId)) || {};
-    batch.set(statsRef, {
-      ...legacy,
-      linkStatus: "verified",
-      truckyUserId: Number(truckyUserId),
-      truckyName: truckyMember.name || driver.name || driver.displayName || "",
-      period: "monthly",
-      month: dates.month,
-      year: dates.year,
-      ats: {
-        drivenDistance: Number(ats.driven_distance || 0),
-        distanceUnit: "mi",
-        jobs: Number(ats.jobs || 0),
-        cargoMass: Number(ats.cargo_mass || 0),
-        revenue: Number(ats.revenue || 0)
-      },
-      updatedAt: admin.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
-    linked += 1;
+  const reasons={
+    no_match:"Steam account has not yet been matched to a current Trucky company member.",
+    ambiguous_member:"Multiple or conflicting Trucky member records matched.",
+    member_id_missing:"Trucky member record did not include a usable member ID.",
+    duplicate_driver:"More than one URF record uses this SteamID64."
+  };
+  const sameStamp=(a,b)=>a?.toMillis?.()===b?.toMillis?.();
+  let linked=0,pending=0,skipped=0;
+  const counts={};
+  for(const driverDoc of driversSnap.docs){
+    const original=driverDoc.data(),steamId=typeof original.truckySteamId==="string"?original.truckySteamId.trim():"";
+    if(!/^\d{17}$/.test(steamId)||typeof original.authUid!=="string"||!original.authUid||original.authUid.includes("/"))continue;
+    const result=await db.runTransaction(async tx=>{
+      const ref=db.collection("driverTruckyStats").doc(original.authUid);
+      const [fresh,priorSnap,duplicates,accounts]=await Promise.all([
+        tx.get(driverDoc.ref),tx.get(ref),tx.get(db.collection("drivers").where("truckySteamId","==",steamId).limit(2)),
+        tx.get(db.collection("drivers").where("authUid","==",original.authUid).limit(2))
+      ]);
+      if(!fresh.exists||fresh.data().authUid!==original.authUid||fresh.data().truckySteamId!==original.truckySteamId||
+         !sameStamp(fresh.data().truckyLinkedAt,original.truckyLinkedAt)||accounts.docs.length!==1)return "skipped";
+      const prior=priorSnap.data()||{};
+      const legacy=prior.ets2&&!prior.legacyEts2Snapshot?{legacyEts2Snapshot:{stats:prior.ets2,ats:prior.ats??null,month:prior.month??null,year:prior.year??null,updatedAt:prior.updatedAt??null}}:{};
+      const stamp=admin.firestore.FieldValue.serverTimestamp();
+      const base={...legacy,verificationSteamId:steamId,verificationAttemptAt:stamp,updatedAt:stamp};
+      const match=duplicates.docs.length>1?{reason:"duplicate_driver"}:matchMember(memberBySteamId,steamId);
+      if(match.reason){
+        tx.set(ref,{...base,linkStatus:"pending_verification",verificationReason:match.reason,message:reasons[match.reason],
+          ...(prior.linkStatus==="verified"&&prior.updatedAt?{lastVerifiedAt:prior.lastVerifiedAt||prior.updatedAt}:{})},{merge:true});
+        return match.reason;
+      }
+      const ats=atsByUserId.get(String(match.memberId))||{};
+      tx.set(ref,{...base,linkStatus:"verified",verificationReason:"verified",message:"Trucky membership verified.",lastVerifiedAt:stamp,
+        truckyUserId:Number(match.memberId),truckyName:match.member.name||original.name||original.displayName||"",
+        period:"monthly",month:dates.month,year:dates.year,ats:{drivenDistance:Number(ats.driven_distance||0),distanceUnit:"mi",jobs:Number(ats.jobs||0),cargoMass:Number(ats.cargo_mass||0),revenue:Number(ats.revenue||0)}},{merge:true});
+      return "verified";
+    });
+    if(result==="verified")linked++;
+    else if(result==="skipped")skipped++;
+    else{pending++;counts[result]=(counts[result]||0)+1;}
   }
-
-  await batch.commit();
+  console.log("Trucky verification outcomes:",JSON.stringify({linked,pending,skipped,reasons:counts}));
   console.log(`Individual stats sync complete: ${linked} verified, ${pending} awaiting Trucky match.`);
 }
 
