@@ -8,31 +8,41 @@ const familyOf = a => {
     if (a.type === "Trailer" && n >= 81100 && n <= 81189) return "53-foot dry van";
     if (a.type !== "Truck") return "";
     if (n >= 2281 && n <= 2315) return "T680 NG";
-    if (n >= 2316 && n <= 2350) return "Cascadia";
     if (n >= 2351 && n <= 2360) return "W900 Studio";
     if (n >= 2361 && n <= 2370) return "W900 Flat Roof";
     return "";
   };
 
-const CATEGORY_LABELS = { t680: "Kenworth T-680", cascadia: "Freightliner Cascadia", w900: "Kenworth W900", trailers: "Trailers", other: "Other / legacy", all: "All equipment" };
+const CATEGORY_LABELS = { t680: "Kenworth T-680", w900: "Kenworth W900", trailers: "Trailers", other: "Other / legacy", all: "All equipment" };
+function discontinuedFreightliner(asset) {
+  if (asset.type !== "Truck") return false;
+  const n = Number(asset.number);
+  return (Number.isSafeInteger(n) && n >= 2316 && n <= 2350) ||
+    /\b(?:freightliner|cascadia)\b/i.test([asset.model, asset.officialModel, asset.officialFamily].filter(Boolean).join(" "));
+}
+// Also suppress unused units during a rolling deployment of the callable.
+// Keep outstanding links accessible as legacy equipment until retired.
+export function visibleFleetAssets(assets) {
+  return assets.filter(a => !discontinuedFreightliner(a) || a.status === "Assigned" ||
+    !!(a.discontinued || a.operator || a.driverNumber || a.assignedDriverDocId || a.needsLink || a.missingMember));
+}
 export function fleetCategory(asset) {
   if (asset.type === "Trailer") return "trailers";
   if (asset.type !== "Truck") return "other";
+  if (discontinuedFreightliner(asset)) return "other";
   const family = familyOf(asset);
   if (family === "T680 NG") return "t680";
-  if (family === "Cascadia") return "cascadia";
   if (family === "W900 Studio" || family === "W900 Flat Roof") return "w900";
   // Include separately registered units in the appropriate display category,
   // but never change their official designation or their assignment eligibility.
   const model = [asset.officialModel, asset.model].filter(Boolean).join(" ");
   if (/\bt[\s-]*680(?:\b|ng\b)/i.test(model)) return "t680";
-  if (/\bcascadia\b/i.test(model)) return "cascadia";
   if (/\bw[\s-]*900\b/i.test(model)) return "w900";
   return "other";
 }
 export function fleetMatches(assets, category, filter, query) {
   query = String(query || "").trim().toLowerCase();
-  return assets.filter(a => (category === "all" || fleetCategory(a) === category) &&
+  return visibleFleetAssets(assets).filter(a => (category === "all" || fleetCategory(a) === category) &&
     (!filter || a.status === filter) &&
     [a.number,a.operator,a.driverNumber,a.group,a.model,a.officialModel,familyOf(a),a.notes].some(v => String(v || "").toLowerCase().includes(query)));
 }
@@ -95,7 +105,7 @@ export function createFleetHub({ auth, manageLeadership }) {
     $("fleet-nav").style.display = leadershipUid ? "inline-block" : "none";
   }
   function renderSummary() {
-    const official = assets.filter(a => !!familyOf(a));
+    const official = assets.filter(a => !discontinuedFreightliner(a) && !!familyOf(a));
     const counts = [
       ["Official trucks", official.filter(a => a.type === "Truck").length],
       ["Official trailers", official.filter(a => a.type === "Trailer").length],
@@ -139,7 +149,7 @@ export function createFleetHub({ auth, manageLeadership }) {
     for (const a of result.items) {
       const row = node("tr");
       const unit = node("td"); unit.append(node("strong", a.number), node("small", a.type));
-      const family = familyOf(a);
+      const family = discontinuedFreightliner(a) ? "" : familyOf(a);
       const model = node("td", a.group + (family ? " · Official" : " · Other"));
       model.append(node("small", a.officialModel || a.model));
       if (a.officialModel && a.model && a.model !== a.officialModel) model.append(node("small", "Registered: " + a.model));
@@ -150,8 +160,8 @@ export function createFleetHub({ auth, manageLeadership }) {
       if (a.missingMember) operator.append(node("small", "Member no longer linked", "fleet-alert"));
       row.append(unit, model, state, operator, node("td", a.notes || "—"));
       if (canManage) {
-        const assigning = a.status === "Available";
-        const action = a.needsLink ? "Link member" : assigning ? "Assign" : "Manage";
+        const assigning = a.status === "Available" && !discontinuedFreightliner(a);
+        const action = discontinuedFreightliner(a) ? "Manage" : a.needsLink ? "Link member" : assigning ? "Assign" : "Manage";
         const cell = node("td"), button = node("button", action, assigning ? "" : "secondary");
         button.type = "button"; button.disabled = busy;
         button.setAttribute("aria-label", action + " " + a.type + " " + a.number);
@@ -182,7 +192,7 @@ export function createFleetHub({ auth, manageLeadership }) {
       const result = await call({ operation: "fleetList" });
       if (!isCurrent(token, uid) || seq !== listSeq) return false;
       canManage = result.canManage === true;
-      assets = Array.isArray(result.assets) ? result.assets : [];
+      assets = Array.isArray(result.assets) ? visibleFleetAssets(result.assets) : [];
       drivers = canManage && Array.isArray(result.drivers) ? result.drivers : [];
       history = Array.isArray(result.history) ? result.history : [];
       $("fleet-add-open").hidden = !canManage;
@@ -203,7 +213,7 @@ export function createFleetHub({ auth, manageLeadership }) {
     $("fleet-driver-field").hidden = !assigned;
     $("fleet-edit-driver").required = assigned;
     $("fleet-edit-driver").disabled = !assigned;
-    text("fleet-edit-hint", assigned ? "Select the actual Driver Hub account for this equipment." : editing?.status === "Assigned" ? "Saving this status releases the current operator's assignment." : "Choose Assigned to select a driver, or choose another equipment status.");
+    text("fleet-edit-hint", discontinuedFreightliner(editing || {}) ? "Discontinued Freightliner: retire this unit to release its remaining link and preserve its history." : assigned ? "Select the actual Driver Hub account for this equipment." : editing?.status === "Assigned" ? "Saving this status releases the current operator's assignment." : "Choose Assigned to select a driver, or choose another equipment status.");
   }
   function openEditor(id, assignImmediately = false) {
     if (!isLeader() || !canManage || busy) return;
@@ -211,7 +221,10 @@ export function createFleetHub({ auth, manageLeadership }) {
     if (!editing) return;
     text("fleet-edit-title", (assignImmediately ? "Assign " : "Manage ") + editing.type + " " + editing.number);
     text("fleet-edit-current", "Current: " + stateLabel({ status: editing.status, operator: editing.operator, driverNumber: editing.driverNumber }));
-    $("fleet-edit-status").value = assignImmediately ? "Assigned" : editing.status;
+    for (const option of $("fleet-edit-status").options) {
+      option.disabled = discontinuedFreightliner(editing) && option.value !== "Retired";
+    }
+    $("fleet-edit-status").value = discontinuedFreightliner(editing) ? "Retired" : assignImmediately ? "Assigned" : editing.status;
     const select = $("fleet-edit-driver"); select.replaceChildren(new Option("Select a member", ""));
     for (const d of drivers) select.append(new Option([d.name, d.driverNumber ? "Driver " + d.driverNumber : "", d.status].filter(Boolean).join(" · "), d.docId));
     select.value = editing.assignedDriverDocId || "";

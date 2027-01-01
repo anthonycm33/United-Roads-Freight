@@ -16,7 +16,6 @@ const TRAILER_MODEL = "SCS 53-foot dry van";
 // numbers outside these ranges remain registered as separate equipment.
 const OFFICIAL_FLEET = Object.freeze([
   { type: "Truck", first: 2281, last: 2315, family: "T680 NG", model: VEHICLE_MODEL },
-  { type: "Truck", first: 2316, last: 2350, family: "Cascadia", model: "Freightliner Cascadia" },
   { type: "Truck", first: 2351, last: 2360, family: "W900 Studio", model: "Kenworth W900 · 86-inch Studio sleeper" },
   { type: "Truck", first: 2361, last: 2370, family: "W900 Flat Roof", model: "Kenworth W900 · 72-inch Flat Roof sleeper" },
   { type: "Trailer", first: 81100, last: 81189, family: "53-foot dry van", model: TRAILER_MODEL }
@@ -26,6 +25,19 @@ function officialFleetInfo(type, number) {
   const n = Number(number);
   if (!Number.isSafeInteger(n) || String(n) !== String(number)) return null;
   return OFFICIAL_FLEET.find(row => row.type === type && n >= row.first && n <= row.last) || null;
+}
+
+// Discontinued Freightliners are not offered as active fleet stock. Keep any
+// saved documents and audit history; never hide an outstanding driver link.
+function discontinuedFreightliner(asset) {
+  if (asset.type !== "Truck") return false;
+  const n = Number(asset.number);
+  return (Number.isSafeInteger(n) && n >= 2316 && n <= 2350) ||
+    /\b(?:freightliner|cascadia)\b/i.test([asset.model, asset.officialModel, asset.officialFamily].filter(Boolean).join(" "));
+}
+function keepFleetAsset(asset) {
+  return !discontinuedFreightliner(asset) || asset.status === "Assigned" ||
+    !!(asset.assignedDriverDocId || asset.assignedDriverUid || asset.assignedName || asset.referenceOperator || asset.assignedDriverNumber);
 }
 
 function fleetAccess(record) {
@@ -108,6 +120,7 @@ function publicAsset(asset, canManage, directory) {
   return {
     id: asset.id, type: asset.type, number: asset.number, group: asset.group,
     model: asset.model, status: asset.status, notes: asset.notes,
+    ...(discontinuedFreightliner(asset) ? { discontinued: true } : {}),
     officialFamily: official?.family || "",
     officialModel: official?.model || "",
     operator: (isCurrentMember ? member.name : asset.assignedName) || asset.referenceOperator || "",
@@ -184,7 +197,7 @@ async function handleFleetOperation(request, { db, FieldValue, HttpsError }) {
     }
     const all = new Map([...SEEDS].map(([id, seed]) => [id, currentAsset(id, seed)]));
     for (const d of stored.docs) all.set(d.id, currentAsset(d.id, d.data()));
-    const assets = [...all.values()].map(asset => publicAsset(asset, access.canManage, directory))
+    const assets = [...all.values()].filter(keepFleetAsset).map(asset => publicAsset(asset, access.canManage, directory))
       .sort((a, b) => a.type.localeCompare(b.type) || a.number.localeCompare(b.number, undefined, { numeric: true }));
     return {
       canManage: access.canManage, assets,
@@ -207,6 +220,7 @@ async function handleFleetOperation(request, { db, FieldValue, HttpsError }) {
     const number = requireText(input.number, "Unit number", 12);
     if (!/^[0-9]{2,10}$/.test(number)) fail("invalid-argument", "Unit number must contain 2–10 digits.");
     const model = requireText(input.model, "Model or equipment description", 120);
+    if (discontinuedFreightliner({type, number, model})) fail("failed-precondition", "Freightliner trucks are no longer in the active fleet.");
     requestedStatus = input.status;
     if (!["Available", "Reserved", "Testing", "Maintenance"].includes(requestedStatus)) fail("invalid-argument", "Choose a valid initial equipment status.");
     notes = optionalText(input.notes, "Notes", 500);
@@ -241,6 +255,9 @@ async function handleFleetOperation(request, { db, FieldValue, HttpsError }) {
     } else {
       if (!existing) fail("not-found", "That equipment record no longer exists.");
       if (existing.revision !== expectedRevision) fail("aborted", "Another manager updated this unit. Refresh the list and try again.");
+      if (discontinuedFreightliner(existing) && requestedStatus !== "Retired") {
+        fail("failed-precondition", "Freightliner trucks are discontinued. Existing linked units can only be retired.");
+      }
       let member = null;
       if (requestedStatus === "Assigned") {
         const driverSnap = await tx.get(db.collection("drivers").doc(driverDocId));
