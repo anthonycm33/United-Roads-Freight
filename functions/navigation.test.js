@@ -4,7 +4,7 @@ const nav=html.match(/<nav class="dashboard-nav"[\s\S]*?<\/nav>/)[0];
 const attrs=tag=>Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(m=>[m[1],m[2]]));
 function make(node){
  const a=attrs(node),classes=new Set((a.class||"").split(" "));
- return {id:a.id,hidden:/\bhidden(?:\s|>)/.test(node),style:{display:a.style==="display:none"?"none":""},textContent:"",dataset:{view:a["data-view"],compactParent:a["data-compact-parent"],hubShortcut:a["data-hub-shortcut"],hubRequires:a["data-hub-requires"]},classList:{contains:c=>classes.has(c),toggle:(c,on)=>on?classes.add(c):classes.delete(c)},setAttribute(){}};
+ return {id:a.id,hidden:/\bhidden(?:\s|>)/.test(node),style:{display:a.style==="display:none"?"none":""},textContent:"",dataset:{view:a["data-view"],compactParent:a["data-compact-parent"],routeOnly:a["data-route-only"],hubShortcut:a["data-hub-shortcut"],hubRequires:a["data-hub-requires"]},classList:{contains:c=>classes.has(c),toggle:(c,on)=>on?classes.add(c):classes.delete(c)},setAttribute(){}};
 }
 function simulate(){
  const map=new Map(),groups=[],items=[],shortcuts=[];
@@ -25,7 +25,7 @@ function simulate(){
 test("six menu groups and original routes are present exactly once except role-specific personnel",()=>{
  const {groups,items}=simulate();
  assert.deepEqual(groups.map(g=>g.name),["driver","training","operations","hr","company","executive"]);
- assert.deepEqual(items.map(i=>i.dataset.view).sort(),["announcements","applications","award-management","convoys","department-reports","drivers","employee-ids","executive","fleet","handbook","leadership","mods","my-awards","overview","performance","personnel","personnel","profile","recruitment-management","referrals","requests","staff-applications","staff-resources","testimonials","training","training-management"].sort());
+ assert.deepEqual(items.map(i=>i.dataset.view).sort(),["announcements","applications","award-management","convoys","department-reports","drivers","employee-ids","executive","fleet","handbook","leadership","mods","my-awards","onboarding","overview","performance","personnel","personnel","profile","recruitment-management","referrals","requests","staff-applications","staff-resources","testimonials","training","training-management"].sort());
  for(const {dataset:{view}} of items)assert.equal((html.match(new RegExp('id="view-'+view+'"','g'))||[]).length,1);
 });
 test("driver menu keeps profile tools accessible, only previously authorized routes shown",()=>{
@@ -42,7 +42,7 @@ test("manager and trainer routes retain role gates and awards fallback",()=>{
  const x=simulate();x.enable("drivers-nav");x.enable("employee-id-nav");x.enable("award-management-nav");x.enable("training-management-nav");x.sync();
  assert.equal(x.visible("employee-id-nav"),false);assert.equal(x.shortcuts.find(b=>b.dataset.hubShortcut==="employee-id-nav").hidden,false);
  assert.equal(x.visible("award-management-nav"),true);assert.equal(x.visible("training-management-nav"),true);
- assert.equal(x.visible("leadership-nav"),false);
+ assert.equal(x.visible("leadership-nav"),false);x.enable("onboarding-nav");x.sync();assert.equal(x.visible("onboarding-nav"),false);
  x.enable("leadership-nav");x.sync();assert.equal(x.visible("award-management-nav"),false);
  assert.equal(x.shortcuts.find(b=>b.dataset.hubShortcut==="award-management-nav").hidden,false);
  x.map.get("award-management-nav").style.display="none";x.sync();assert.equal(x.shortcuts.find(b=>b.dataset.hubShortcut==="award-management-nav").hidden,true);
