@@ -246,6 +246,44 @@ body.authenticated .panel{width:100%;padding:26px}
 .training-record-action .status:empty{display:none}
 .training-disclosure-body>.training-record-with-action+.training-record-with-action,.training-disclosure-body>.training-record-with-action+.training-disclosure,.training-disclosure-body>.training-disclosure+.training-record-with-action{margin-top:10px}
 @media(max-width:700px){.training-record-with-action{grid-template-columns:minmax(0,1fr);gap:5px}.training-record-action{max-width:none;align-items:flex-end}.training-record-action .training-delete-record{margin:0;width:auto}}
+
+/* Driver application V2 — only the registration view is affected. */
+#register-view [hidden]{display:none!important}
+#register-view .ap-heading .eyebrow{font-size:10px;letter-spacing:1.8px;margin-bottom:9px}
+#register-view .ap-progress{background:#0c1930;border:1px solid #344b67;border-radius:12px;padding:15px;margin:22px 0 20px}
+#register-view .ap-progress-info{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px;font-size:13px;color:#dbe9fa}
+#register-view .ap-progress-info span{color:#9bb9dc;font-size:12px}
+#register-view progress{display:block;width:100%;height:8px;margin:10px 0 12px;accent-color:#3e91fc;border:0;border-radius:20px;overflow:hidden;background:#25364b}
+#register-view progress::-webkit-progress-bar{background:#25364b}
+#register-view progress::-webkit-progress-value{background:#4398ff}
+#register-view .ap-step-list{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;text-align:center;font-size:10px;color:#8396af}
+#register-view .ap-step-list li{min-width:0;overflow-wrap:anywhere}
+#register-view .ap-step-list [aria-current="step"]{color:#fff;font-weight:700}
+#register-view .ap-step-list .completed{color:#9ed0ff}
+#register-view fieldset{border:0;padding:0;margin:0;min-width:0}
+#register-view legend{font-size:20px;font-weight:800;line-height:1.3;margin-bottom:7px;padding:0;color:#f7f9fc}
+#register-view legend:focus{outline:2px solid #3989e6;outline-offset:4px;border-radius:3px}
+#register-view .ap-note{font-size:12px;color:#aab6c7;line-height:1.55;margin:8px 0}
+#register-view .ap-field{min-width:0}
+#register-view .ap-field label{line-height:1.4;font-size:14px}
+#register-view .ap-field input,#register-view .ap-field select,#register-view .ap-field textarea{width:100%;font-size:16px;min-height:46px}
+#register-view .ap-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+#register-view .ap-account,#register-view .ap-ack{background:#0c1930;border:1px solid #344b67;border-radius:10px;padding:15px;margin:22px 0 10px}
+#register-view .ap-account h4,#register-view .ap-ack h4{margin:0;font-size:14px;color:#e7f0ff}
+#register-view .ap-checkbox{display:flex;align-items:flex-start;gap:10px;font-size:13px;font-weight:500;line-height:1.5;margin:14px 0}
+#register-view .ap-checkbox input{flex:none;appearance:auto;width:18px;height:18px;margin:2px 0 0;accent-color:#4398ff}
+#register-view .ap-review{border:1px solid #344b67;border-radius:10px;padding:12px;margin-top:18px;background:#0c1930}
+#register-view .ap-review summary{cursor:pointer;color:#b7d8ff;font-size:13px;font-weight:700}
+#register-view .ap-review dl{margin:10px 0;font-size:12px}
+#register-view .ap-review dt{font-weight:700;color:#cce2fd;margin-top:12px}
+#register-view .ap-review dd{margin:2px 0;color:#f3f6fc;overflow-wrap:anywhere;white-space:pre-wrap}
+#register-view .ap-actions{display:flex;gap:10px;margin-top:24px}
+#register-view .ap-actions button{margin:0;flex:1;min-width:0;min-height:45px;font-size:12px;white-space:normal}
+#register-view .ap-actions #register-submit{flex:2}
+#register-view #register-status{overflow-wrap:anywhere}
+.ap-hr-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0 18px}
+.ap-hr-heading{color:#b5d0f1;font-size:13px;font-weight:700;margin:18px 0 4px}
+@media(max-width:450px){#register-view .ap-two{grid-template-columns:1fr;gap:0}#register-view .ap-step-list{font-size:9px}#register-view .ap-progress{padding:12px}#register-view .ap-actions{flex-wrap:wrap}}
 </style>
 <link rel="stylesheet" href="urf-modern.css?v=1">
 <style>
@@ -289,42 +327,10 @@ body.authenticated .panel{width:100%;padding:26px}
 <button id="applicant-status-signout" class="secondary" type="button">SIGN OUT</button>
 </div>
 <div id="register-view" class="login" style="display:none">
-<h2>URF Driver Application</h2><p class="muted">Create your login and submit your application. Your account remains pending until HR reviews it.</p>
-<form id="register-form">
-<label for="reg-name">Full name</label><input id="reg-name" maxlength="80" required>
-<label for="reg-email">Email address</label><input id="reg-email" type="email" autocomplete="email" required>
-<label for="reg-password">Create password</label><input id="reg-password" type="password" minlength="8" autocomplete="new-password" required>
-<label for="reg-discord">Discord username</label><input id="reg-discord" maxlength="60" required>
-<h3>Personal Information</h3>
-<label for="reg-age">Age (URF is 18+)</label><input id="reg-age" type="number" min="18" max="120" required>
-<h3>Trucking Experience</h3>
-<label for="reg-ats-time">How long have you been playing American Truck Simulator (ATS)?</label><input id="reg-ats-time" maxlength="100" required>
-<label for="reg-vtc-history">Have you previously been part of another VTC?</label><select id="reg-vtc-history" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
-<label for="reg-vtc-names">If yes, which VTCs have you been part of?</label><textarea id="reg-vtc-names" rows="2" maxlength="1000"></textarea>
-<label for="reg-experience">How would you describe your driving experience?</label><textarea id="reg-experience" rows="3" maxlength="1500" required></textarea>
-<h3>Multiplayer &amp; Driving</h3>
-<label for="reg-platform">Which driving platform do you prefer?</label><select id="reg-platform" required><option value="">Choose</option><option value="SCS Convoy">SCS Convoy</option><option value="Single-player">Single-player</option><option value="Both">Both (SCS Convoy &amp; Single-player)</option></select>
-<label for="reg-convoy">Are you willing to participate in scheduled company convoys?</label><select id="reg-convoy" required><option value="">Choose</option><option>Yes</option><option>No</option><option>Sometimes, depending on availability</option></select>
-<label for="reg-instructions">Are you comfortable following convoy instructions and company driving rules?</label><select id="reg-instructions" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
-<label for="reg-singleplayer">Are you also interested in single-player company driving?</label><select id="reg-singleplayer" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
-<label for="reg-realism">Are you comfortable driving realistically and following traffic laws?</label><select id="reg-realism" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
-<h3>Availability &amp; Commitment</h3>
-<label for="reg-days">How many days per week are you normally available to drive?</label><input id="reg-days" maxlength="100" required>
-<label for="reg-times">What times are you usually available?</label><input id="reg-times" maxlength="150" required>
-<label for="reg-events">Are you able to attend occasional company events?</label><select id="reg-events" required><option value="">Choose</option><option>Yes</option><option>No</option><option>Sometimes</option></select>
-<label for="reg-mileage">Do you understand that URF values activity and communication without enforcing a strict weekly mileage quota?</label><select id="reg-mileage" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
-<h3>Professionalism &amp; Company Expectations</h3>
-<label for="reg-why">Why would you like to join United Roads Freight?</label><textarea id="reg-why" rows="3" maxlength="1500" required></textarea>
-<label for="reg-professional">What does being a professional VTC driver mean to you?</label><textarea id="reg-professional" rows="3" maxlength="1500" required></textarea>
-<label for="reg-disagreement">How would you handle a disagreement with another company driver?</label><textarea id="reg-disagreement" rows="3" maxlength="1500" required></textarea>
-<label for="reg-handbook">Are you willing to follow the URF Driver Handbook and company policies?</label><select id="reg-handbook" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
-<label for="reg-respect">Are you willing to maintain a respectful attitude toward other drivers?</label><select id="reg-respect" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
-<h3>Final Questions</h3>
-<label for="reg-source">Where did you hear about United Roads Freight?</label><input id="reg-source" maxlength="200" required>
-<label for="reg-referral">URF employee referral code (optional)</label><input id="reg-referral" maxlength="8" pattern="[Uu][Rr][Ff]-[0-9]{4}" placeholder="URF-0000"><p class="muted">If a current member referred you, enter their code. A referral does not affect application approval.</p>
-<label for="reg-extra">Is there anything else you would like HR to know?</label><textarea id="reg-extra" rows="3" maxlength="1500"></textarea>
-<label><input id="reg-terms" type="checkbox" required style="width:auto"> I confirm my information is accurate and understand that my application requires HR approval.</label>
-<button id="register-submit" type="submit">CREATE ACCOUNT & SUBMIT APPLICATION</button>
+<div class="ap-heading"><div class="eyebrow">United Roads Freight · ATS Recruitment</div><h2>Driver Application</h2><p class="muted">Complete five sections to apply for our company fleet. HR will review your application before membership access is approved.</p></div>
+<div class="ap-progress"><div class="ap-progress-info"><strong id="ap-step-label">Step 1 of 5</strong><span id="ap-step-name">Applicant Information</span></div><progress id="ap-progress" max="5" value="1" aria-label="Application progress">1 of 5</progress><ol class="ap-step-list" aria-label="Application steps"><li aria-current="step">Information</li><li>Experience</li><li>Availability</li><li>Policies</li><li>Review</li></ol></div>
+<form id="register-form" novalidate><fieldset class="ap-step" data-ap-step="1"><legend tabindex="-1">Applicant Information</legend><p class="ap-note">Enter your contact details and create a secure Driver Hub login.</p><div class="ap-field"><label for="reg-name">What is your full name?</label><input id="reg-name" type="text" maxlength="80" autocomplete="name" required></div><div class="ap-field"><label for="reg-email">What is your email address?</label><input id="reg-email" type="email" autocomplete="email" maxlength="254" required></div><div class="ap-field"><label for="reg-discord">What is your Discord username?</label><input id="reg-discord" type="text" maxlength="60" autocomplete="off" required></div><div class="ap-two"><div class="ap-field"><label for="reg-age">What is your age? (18+ required)</label><input id="reg-age" type="number" min="18" max="120" step="1" inputmode="numeric" required></div><div class="ap-field"><label for="reg-time-zone">What time zone are you in?</label><input id="reg-time-zone" type="text" maxlength="100" placeholder="e.g. Eastern (ET)" required></div></div><div class="ap-account"><h4>Driver Hub login</h4><div class="ap-field"><label for="reg-password">Create password (at least 8 characters)</label><input id="reg-password" type="password" minlength="8" autocomplete="new-password" required></div><p class="ap-note">You will use this email and password to check your application status. Your password is never included in your application answers.</p></div></fieldset><fieldset class="ap-step" data-ap-step="2" hidden><legend tabindex="-1">ATS Experience</legend><p class="ap-note">New and experienced drivers are welcome.</p><div class="ap-field"><label for="reg-ats-time">How long have you been playing American Truck Simulator (ATS)?</label><select id="reg-ats-time" required><option value="">Select an answer</option><option value="Less than 1 month">Less than 1 month</option><option value="1–6 months">1–6 months</option><option value="6–12 months">6–12 months</option><option value="1–2 years">1–2 years</option><option value="More than 2 years">More than 2 years</option></select></div><div class="ap-field"><label for="reg-vtc-history">Have you previously been a member of another VTC?</label><select id="reg-vtc-history" required><option value="">Select an answer</option><option value="Yes">Yes</option><option value="No">No</option></select></div><div id="reg-vtc-followup" hidden><div class="ap-field"><label for="reg-vtc-names">If yes, which VTCs have you been a member of?</label><textarea id="reg-vtc-names" rows="3" maxlength="1000" disabled></textarea></div><div class="ap-field"><label for="reg-vtc-leave">Why did you leave your previous VTC?</label><textarea id="reg-vtc-leave" rows="3" maxlength="1500" disabled></textarea></div></div></fieldset><fieldset class="ap-step" data-ap-step="3" hidden><legend tabindex="-1">Availability and Communications</legend><p class="ap-note">Tell HR about your typical availability. Answer honestly; HR reviews each application individually.</p><div class="ap-field"><label for="reg-days">How many days per week are you typically available to drive?</label><select id="reg-days" required><option value="">Select an answer</option><option value="0–1 days">0–1 days</option><option value="2–3 days">2–3 days</option><option value="4–5 days">4–5 days</option><option value="6–7 days">6–7 days</option><option value="Varies">Varies</option></select></div><div class="ap-field"><label for="reg-convoy">Are you willing to participate in company convoys and events when available?</label><select id="reg-convoy" required><option value="">Select an answer</option><option value="Yes">Yes</option><option value="No">No</option><option value="Sometimes, depending on availability">Sometimes, depending on availability</option></select></div><div class="ap-field"><label for="reg-microphone">Do you have a working microphone?</label><select id="reg-microphone" required><option value="">Select an answer</option><option value="Yes">Yes</option><option value="No">No</option></select></div><div class="ap-field"><label for="reg-inactivity">Are you willing to communicate with company leadership regarding extended inactivity?</label><select id="reg-inactivity" required><option value="">Select an answer</option><option value="Yes">Yes</option><option value="No">No</option></select></div></fieldset><fieldset class="ap-step" data-ap-step="4" hidden><legend tabindex="-1">Company Policies and Training</legend><p class="ap-note">Please review each URF fleet and training expectation.</p><div class="ap-field"><label for="reg-fleet">Do you understand that URF is a fleet-based VTC and assigns company trucks and trailers?</label><select id="reg-fleet" required><option value="">Select an answer</option><option value="Yes">Yes</option><option value="No">No</option></select></div><div class="ap-field"><label for="reg-equipment">Are you willing to operate company-issued equipment using approved configurations and liveries?</label><select id="reg-equipment" required><option value="">Select an answer</option><option value="Yes">Yes</option><option value="No">No</option></select></div><div class="ap-field"><label for="reg-mods">Are you willing to install and maintain URF’s required company mods?</label><select id="reg-mods" required><option value="">Select an answer</option><option value="Yes">Yes</option><option value="No">No</option></select></div><div class="ap-field"><label for="reg-training">Are you willing to complete our mandatory one-week training program?</label><select id="reg-training" required><option value="">Select an answer</option><option value="Yes">Yes</option><option value="No">No</option></select></div><div class="ap-field"><label for="reg-road-test">Are you willing to complete a company road test with a minimum passing score of 80/100?</label><select id="reg-road-test" required><option value="">Select an answer</option><option value="Yes">Yes</option><option value="No">No</option></select></div><div class="ap-field"><label for="reg-realism">Are you willing to follow realistic driving practices and traffic laws while representing URF?</label><select id="reg-realism" required><option value="">Select an answer</option><option value="Yes">Yes</option><option value="No">No</option></select></div><div class="ap-field"><label for="reg-handbook">Are you willing to follow the company handbook, chain of command and leadership instructions?</label><select id="reg-handbook" required><option value="">Select an answer</option><option value="Yes">Yes</option><option value="No">No</option></select></div></fieldset><fieldset class="ap-step" data-ap-step="5" hidden><legend tabindex="-1">Professionalism and Final Review</legend><p class="ap-note">Complete your final answers, review your application and confirm the acknowledgments.</p><div class="ap-field"><label for="reg-why">Why do you want to join United Roads Freight?</label><textarea id="reg-why" rows="3" maxlength="1500" required></textarea></div><div class="ap-field"><label for="reg-professional">What does professionalism mean to you as a virtual truck driver?</label><textarea id="reg-professional" rows="3" maxlength="1500" required></textarea></div><div class="ap-field"><label for="reg-goals">What do you hope to achieve during your time with URF?</label><textarea id="reg-goals" rows="3" maxlength="1500" required></textarea></div><div class="ap-field"><label for="reg-leadership">Are you interested in future leadership opportunities?</label><select id="reg-leadership" required><option value="">Select an answer</option><option value="Yes">Yes</option><option value="No">No</option></select></div><div class="ap-field"><label for="reg-source">How did you hear about United Roads Freight?</label><select id="reg-source" required><option value="">Select an answer</option><option value="Facebook">Facebook</option><option value="Discord">Discord</option><option value="TikTok">TikTok</option><option value="Instagram">Instagram</option><option value="YouTube">YouTube</option><option value="Trucky">Trucky</option><option value="Driver referral">Driver referral</option><option value="Other">Other</option></select></div><div class="ap-field"><label for="reg-referral">Were you referred by a current URF driver? Enter their employee referral code (optional).</label><input id="reg-referral" type="text" maxlength="8" pattern="[Uu][Rr][Ff]-[0-9]{4}" placeholder="URF-0000" autocomplete="off"></div><p class="ap-note">A referral does not affect application approval.</p><details class="ap-review" id="ap-review"><summary>Review your answers from steps 1–4</summary><div id="ap-review-body"></div></details><div class="ap-ack"><h4>Applicant acknowledgment</h4><p class="ap-note">All six confirmations are required to submit your application.</p><label class="ap-checkbox"><input type="checkbox" id="reg-ack-age" required><span>I am at least 18 years old.</span></label><label class="ap-checkbox"><input type="checkbox" id="reg-ack-accurate" required><span>I certify that the information provided is accurate.</span></label><label class="ap-checkbox"><input type="checkbox" id="reg-ack-ats" required><span>I understand that URF operates exclusively on American Truck Simulator.</span></label><label class="ap-checkbox"><input type="checkbox" id="reg-ack-acceptance" required><span>I understand that submitting an application does not guarantee acceptance.</span></label><label class="ap-checkbox"><input type="checkbox" id="reg-ack-process" required><span>I agree to complete the required recruitment, interview and training process.</span></label><label class="ap-checkbox"><input type="checkbox" id="reg-ack-policy" required><span>I agree to follow United Roads Freight’s company policies if accepted.</span></label></div></fieldset>
+<div class="ap-actions"><button id="ap-prev" type="button" class="secondary" hidden>BACK</button><button id="ap-next" type="button">CONTINUE</button><button id="register-submit" type="submit" hidden>CREATE ACCOUNT &amp; SUBMIT APPLICATION</button></div>
 <p id="register-status" class="status" role="status" aria-live="polite"></p>
 </form><button id="back-login" class="secondary" type="button">BACK TO SIGN IN</button>
 </div>
@@ -1258,6 +1264,7 @@ body.authenticated .panel{width:100%;padding:26px}
 </main>
 <footer class="foot">United Roads Freight · United in Strength. Driven by Reliability. Delivered with Excellence.</footer>
 <script type="module">
+import { createDriverApplicationWizard, applicationV2Groups } from "./driver-application-ui.js?v=2";
 import { createPerformanceHub } from "./performance-ui.js?v=2";
 import { createTestimonialsHub } from "./testimonials-ui.js?v=1";
 import { createReferralHub } from "./referrals-ui.js?v=2";
@@ -1345,6 +1352,7 @@ const loginView = document.getElementById('login-view');
 const signedView = document.getElementById('signed-view');
 const setStatus = (message) => status.textContent = message;
 const registerView=document.getElementById("register-view");
+const applicationWizard=createDriverApplicationWizard(document.getElementById("register-form"));
 let registrationInProgress=false;
 let registrationOpen=new URLSearchParams(window.location.search).get("apply")==="1";
 let authViewVersion=0;
@@ -1378,10 +1386,11 @@ document.getElementById("back-login").addEventListener("click",()=>{
 });
 document.getElementById("register-form").addEventListener("submit",async event=>{
   event.preventDefault();
-  if(registrationInProgress) return;
+  if(registrationInProgress || !applicationWizard.validateForSubmit()) return;
   const button=document.getElementById("register-submit"),msg=document.getElementById("register-status");
-  const name=document.getElementById("reg-name").value.trim(),address=document.getElementById("reg-email").value.trim().toLowerCase(),pwd=document.getElementById("reg-password").value;
-  button.disabled=true;button.textContent="SUBMITTING…";msg.textContent="";
+  const address=document.getElementById("reg-email").value.trim().toLowerCase(),pwd=document.getElementById("reg-password").value;
+  const application=applicationWizard.payload();
+  applicationWizard.setBusy(true);button.textContent="SUBMITTING…";msg.textContent="";
   registrationInProgress=true;
   ++authViewVersion;
   try {
@@ -1390,26 +1399,11 @@ document.getElementById("register-form").addEventListener("submit",async event=>
       if(error.code!=="auth/email-already-in-use") throw error;
       await signInWithEmailAndPassword(auth,address,pwd);
     }
-    const referralCode=document.getElementById("reg-referral").value.trim().toUpperCase();
-    const applicationCall=manageLeadership;
-    const result=await applicationCall({operation:"referralApplication",application:{
-      name,referralCode,discord:document.getElementById("reg-discord").value.trim(),
-   age:Number(document.getElementById("reg-age").value),
-   atsExperience:document.getElementById("reg-ats-time").value.trim(),etsExperience:"Not applicable",
-   game:"American Truck Simulator",previousVtc:document.getElementById("reg-vtc-history").value,
-   previousVtcNames:document.getElementById("reg-vtc-names").value.trim(),drivingExperience:document.getElementById("reg-experience").value.trim(),
-   drivingPlatform:document.getElementById("reg-platform").value,scheduledConvoys:document.getElementById("reg-convoy").value,
-   convoyRules:document.getElementById("reg-instructions").value,singlePlayerInterest:document.getElementById("reg-singleplayer").value,
-   realisticDriving:document.getElementById("reg-realism").value,availableDays:document.getElementById("reg-days").value.trim(),
-   availableTimes:document.getElementById("reg-times").value.trim(),companyEvents:document.getElementById("reg-events").value,
-   mileagePolicy:document.getElementById("reg-mileage").value,reasonForJoining:document.getElementById("reg-why").value.trim(),
-   professionalism:document.getElementById("reg-professional").value.trim(),conflictHandling:document.getElementById("reg-disagreement").value.trim(),
-   handbookAgreement:document.getElementById("reg-handbook").value,respectAgreement:document.getElementById("reg-respect").value,
-   heardAboutUs:document.getElementById("reg-source").value.trim(),additionalInfo:document.getElementById("reg-extra").value.trim()
-    }});
+    // Version-specific operation prevents an older backend from silently dropping V2 answers.
+    const result=await manageLeadership({operation:"driverApplicationV2",application});
     registrationOpen=false;
     await signOut(auth);
-    document.getElementById("register-form").reset();
+    applicationWizard.reset();
     registerView.style.display="none";loginView.classList.remove("hide");loginView.style.display="block";
     applicantStatusView.style.display="none";
     setStatus(result.data.existing
@@ -1425,7 +1419,7 @@ document.getElementById("register-form").addEventListener("submit",async event=>
        ?error.message
        :"Application was not confirmed. Your account is preserved; retry or contact URF HR. ("+(error.code||"unknown error")+")";
   } finally {
-    registrationInProgress=false;button.disabled=false;button.textContent="CREATE ACCOUNT & SUBMIT APPLICATION";
+    registrationInProgress=false;applicationWizard.setBusy(false);button.textContent="CREATE ACCOUNT & SUBMIT APPLICATION";
   }
 });
 
@@ -3057,9 +3051,16 @@ async function loadApplications() {
       statusLine.textContent="Status: "+applicationStatus.charAt(0).toUpperCase()+applicationStatus.slice(1);
       card.appendChild(statusLine);
       const details=document.createElement("div");details.className="profile-grid";
-      const fields=[["Email",data.email],["Discord",data.discord],["Age",data.age],["ATS experience",data.atsExperience],...(data.etsExperience&&data.etsExperience!=="Not applicable"?[["Previous game experience (legacy)",data.etsExperience]]:[]),["Preferred game",data.game],["Previous VTC",data.previousVtc],["Previous VTC names",data.previousVtcNames],["Driving experience",data.drivingExperience],["Driving platform",data.drivingPlatform],["Scheduled convoys",data.scheduledConvoys],["Convoy instructions",data.convoyRules],["Single-player interest",data.singlePlayerInterest],["Realistic driving",data.realisticDriving],["Available days",data.availableDays],["Available times",data.availableTimes],["Company events",data.companyEvents],["Mileage policy",data.mileagePolicy],["Reason for joining",data.reasonForJoining],["Professionalism",data.professionalism],["Handling disagreements",data.conflictHandling],["Driver Handbook agreement",data.handbookAgreement],["Respectful conduct",data.respectAgreement],["Heard about URF",data.heardAboutUs],["Referral code",data.referralCode],["Additional information",data.additionalInfo]];
-      fields.forEach(([label,value])=>{const item=document.createElement("div");item.className="profile-field";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=safeText(value);item.append(small,strong);details.appendChild(item);});
-      card.appendChild(details);
+      const legacyFields=[["Email",data.email],["Discord",data.discord],["Age",data.age],["ATS experience",data.atsExperience],...(data.etsExperience&&data.etsExperience!=="Not applicable"?[["Previous game experience (legacy)",data.etsExperience]]:[]),["Preferred game",data.game],["Previous VTC",data.previousVtc],["Previous VTC names",data.previousVtcNames],["Driving experience",data.drivingExperience],["Driving platform",data.drivingPlatform],["Scheduled convoys",data.scheduledConvoys],["Convoy instructions",data.convoyRules],["Single-player interest",data.singlePlayerInterest],["Realistic driving",data.realisticDriving],["Available days",data.availableDays],["Available times",data.availableTimes],["Company events",data.companyEvents],["Mileage policy",data.mileagePolicy],["Reason for joining",data.reasonForJoining],["Professionalism",data.professionalism],["Handling disagreements",data.conflictHandling],["Driver Handbook agreement",data.handbookAgreement],["Respectful conduct",data.respectAgreement],["Heard about URF",data.heardAboutUs],["Referral code",data.referralCode],["Additional information",data.additionalInfo]];
+      const renderField=([label,value],parent)=>{const item=document.createElement("div");item.className="profile-field";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=safeText(value);item.append(small,strong);parent.appendChild(item);};
+      if(data.applicationVersion===2){
+        for(const [heading,fields] of applicationV2Groups(data)){
+          const h=document.createElement("h4");h.className="ap-hr-heading";h.textContent=heading;card.appendChild(h);
+          const group=document.createElement("div");group.className="ap-hr-group";fields.forEach(field=>renderField(field,group));card.appendChild(group);
+        }
+      }else{
+        legacyFields.forEach(field=>renderField(field,details));card.appendChild(details);
+      }
       if(historical){
         const historyDetails=document.createElement("div");historyDetails.className="profile-grid";
         [["Interview result",data.interviewResult||"Not recorded"],["Interview date",data.interviewDate||"Not scheduled"],["Interview time",data.interviewTime||"Not scheduled"],["Interviewer",data.interviewerName||"Not assigned"],["Private HR comments",data.internalNotes||"None recorded"],["Reviewed by",data.reviewedBy||"Not recorded"],["Review date",data.reviewedAt?.toDate?.().toLocaleString?.()||"Not recorded"]].forEach(([label,value])=>{const item=document.createElement("div");item.className="profile-field";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=safeText(value);item.append(small,strong);historyDetails.appendChild(item);});
