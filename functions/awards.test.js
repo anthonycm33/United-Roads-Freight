@@ -35,7 +35,9 @@ function fixture() {
 
 const nominate={driverDocId:"driver-a",awardCode:"driver-month",period:"2026-12",reason:"Exemplary professional conduct",mode:"nominate"};
 test("catalog and authenticated, private access",async()=>{
- const {call}=fixture();assert.equal(CATALOG.length,21);
+ const {call}=fixture();assert.equal(CATALOG.length,27);
+ assert.equal(CATALOG.filter(a=>a.code.startsWith("referral-")).length,6);
+ assert.equal(new Set(CATALOG.map(a=>a.code)).size,CATALOG.length);
  assert.equal((await call("user-a","awardsMine")).awards.length,0);
  await assert.rejects(call(null,"awardsMine"),{code:"unauthenticated"});
  await assert.rejects(call("user-a","awardsList"),{code:"permission-denied"});

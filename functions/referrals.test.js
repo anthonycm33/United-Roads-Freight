@@ -73,3 +73,37 @@ test("leaderboard excludes inactive/unlinked ownership and uses Eastern calendar
  assert.equal(monthET(new Date("2027-01-01T02:00:00Z")),"2026-12");
  assert.deepEqual(safeLeaderboard([{...referral,status:"Qualified",qualifiedAt:t(+now)}],new Map([["ref",{...member,status:"Terminated"}]]),now),[]);
 });
+test("milestone perks require a separate approval; ordinary drivers cannot approve or configure",async()=>{
+ const {data,call}=fake();
+ await call("referralQualify","reviewer",{id:"applicant",confirmed:true});
+ assert.equal([...data.keys()].filter(k=>k.startsWith("referralRewardGrants/")).length,0);
+ const queue=await call("referralRewardQueue");
+ assert.equal(queue.rows.length,1);
+ const req={driverDocId:"ref",threshold:1,option:"recognition",confirmed:true};
+ await assert.rejects(call("referralRewardApprove","referrer",req),{code:"permission-denied"});
+ await assert.rejects(call("referralRewardQueue","referrer"),{code:"permission-denied"});
+ data.set("leadership/referrer",{role:"admin"});
+ await assert.rejects(call("referralRewardApprove","referrer",req),{code:"failed-precondition"});
+ await assert.rejects(call("referralRewardApprove","reviewer",{...req,threshold:3,option:"accessories"}),{code:"failed-precondition"});
+ await assert.rejects(call("referralRewardApprove","reviewer",{...req,option:"giftcard"}),{code:"invalid-argument"});
+ await call("referralRewardApprove","reviewer",req);
+ await assert.rejects(call("referralRewardApprove","reviewer",req),{code:"already-exists"});
+ assert.equal((await call("referralRewardQueue")).rows.length,0);
+ const dash=await call("referralDashboard","referrer");
+ assert.equal(dash.approvedRewards.length,1);assert.equal(dash.monetaryRewardsEnabled,false);
+});
+test("only executives configure supported nonmonetary perks, and saved reward changes invalidate stale approvals",async()=>{
+ const {data,call}=fake();
+ await call("referralQualify","reviewer",{id:"applicant",confirmed:true});
+ const rewards={1:"cosmetic",3:"none",5:"selection",10:"livery",15:"special",25:"recognition"};
+ await assert.rejects(call("referralRewardConfig","reviewer",{rewards}),{code:"permission-denied"});
+ data.set("leadership/reviewer",{role:"coo"});
+ await assert.rejects(call("referralRewardConfig","reviewer",{rewards,monetaryRewardsEnabled:true}),{code:"invalid-argument"});
+ await assert.rejects(call("referralRewardConfig","reviewer",{rewards:{...rewards,1:"giftcard"}}),{code:"invalid-argument"});
+ await call("referralRewardConfig","reviewer",{rewards});
+ assert.equal(data.get("referralRewardSettings/program").monetaryRewardsEnabled,false);
+ await assert.rejects(call("referralRewardApprove","reviewer",{driverDocId:"ref",threshold:1,option:"recognition",confirmed:true}),{code:"failed-precondition"});
+ await call("referralRewardApprove","reviewer",{driverDocId:"ref",threshold:1,option:"cosmetic",confirmed:true});
+ await call("referralRewardConfig","reviewer",{rewards:{...rewards,1:"none"}});
+ assert.equal((await call("referralDashboard","referrer")).approvedRewards[0].option,"cosmetic");
+});

@@ -15,6 +15,25 @@ const ms=v=>v?.toMillis?.()||0;
 const iso=v=>ms(v)?new Date(ms(v)).toISOString():"";
 const currentActive=d=>["active","approved"].includes(clean(d?.status||d?.driverStatus).toLowerCase());
 const monthET=date=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit"}).formatToParts(date).map(x=>[x.type,x.value]));return p.year+"-"+p.month;};
+
+const EXEC_ROLES=new Set(["admin","coo"]);
+const REWARD_OPTIONS=Object.freeze({
+ none:"No additional reward",
+ recognition:"Company recognition",
+ accessories:"Approved personalized truck accessories",
+ selection:"Priority equipment selection (fleet eligibility still applies)",
+ cosmetic:"Approved cosmetic upgrade",
+ livery:"Exclusive fleet livery",
+ special:"Special edition fleet equipment (subject to fleet approval)"
+});
+const RANKS={1:"Recruitment Supporter",3:"Bronze Recruiter",5:"Silver Recruiter",10:"Gold Recruiter",15:"Elite Recruiter",25:"Recruitment Ambassador"};
+const DEFAULT_REWARDS={1:"recognition",3:"accessories",5:"selection",10:"livery",15:"special",25:"recognition"};
+const rewardKey=(driverId,threshold)=>digest(JSON.stringify([driverId,threshold]));
+const rewardConfig=snap=>Object.fromEntries(MILESTONES.map(([n])=>{
+ const v=snap.exists?snap.data().rewards?.[n]:DEFAULT_REWARDS[n];
+ return [n,Object.hasOwn(REWARD_OPTIONS,v)?v:"none"];
+}));
+const rewardProjection=r=>({threshold:r.threshold,option:r.option,label:REWARD_OPTIONS[r.option]||"Approved reward",approvedAt:iso(r.approvedAt),approvedByName:r.approvedByName||""});
 function memberCode(d){return CODE.test(d.employeeId||"")&&d.employeeId===d.driverId?d.employeeId:"";}
 async function registeredCode(tx,db,docId,member){
  const code=memberCode(member);if(!code)return "";
@@ -71,12 +90,14 @@ async function handleReferral(request,{db,FieldValue,HttpsError,now=new Date()})
  const uid=request.auth?.uid;if(!uid)fail("unauthenticated","Sign in to continue.");
  const input=request.data||{},op=input.operation;
  const leadership=db.collection("leadership").doc(uid),drivers=db.collection("drivers"),refs=db.collection("driverReferrals");
+ const configRef=db.collection("referralRewardSettings").doc("program"), grants=db.collection("referralRewardGrants");
  const ownQuery=drivers.where("authUid","==",uid).limit(2);
  const access=async reader=>{
    const [lead,own]=await Promise.all([reader(leadership),reader(ownQuery)]);
    if(own.docs.length!==1||!activeMember(own.docs[0].data(),uid))fail("permission-denied","Approved URF membership is required.");
    return {person:own.docs[0],review:REVIEW_ROLES.has(lead.exists?lead.data().role:""),role:lead.exists?lead.data().role:"",actorName:name(lead.exists?lead.data():own.docs[0].data())};
  };
+ const executive=actor=>EXEC_ROLES.has(actor.role);
  const state=async(reader,record)=>{
    if(record.status==="Qualified")return {stage:"Qualified"};
    const [app,profiles]=await Promise.all([
@@ -88,10 +109,11 @@ async function handleReferral(request,{db,FieldValue,HttpsError,now=new Date()})
  if(op==="referralDashboard"){
    const actor=await access(ref=>ref.get());
    const code=await registeredCode({get:ref=>ref.get()},db,actor.person.id,actor.person.data());
-   const [mine,qualified,roster]=await Promise.all([
+   const [mine,qualified,roster,config,ownGrants]=await Promise.all([
      refs.where("referrerUid","==",uid).get(),
      refs.where("status","==","Qualified").select("status","referrerUid","referrerDriverDocId","qualifiedAt").get(),
-     drivers.select("authUid","status","driverStatus","name","displayName").get()
+     drivers.select("authUid","status","driverStatus","name","displayName").get(),
+     configRef.get(),grants.where("driverUid","==",uid).get()
    ]);
    const owned=mine.docs.filter(x=>x.data().referrerDriverDocId===actor.person.id);
    const stages=await Promise.all(owned.map(x=>state(ref=>ref.get(),x.data())));
@@ -104,7 +126,71 @@ async function handleReferral(request,{db,FieldValue,HttpsError,now=new Date()})
      else if(stage==="Ready for HR verification")counts.ready++;
      else counts.closed++;
    }
-   return {code,counts,canReview:actor.review,leaderboard:safeLeaderboard(qualified.docs.map(d=>d.data()),new Map(roster.docs.map(d=>[d.id,d.data()])),now),month:monthET(now),milestones:MILESTONES.map(([threshold,,title])=>({threshold,title}))};
+   const rewards=rewardConfig(config);
+   const approved=ownGrants.docs.map(d=>d.data()).filter(r=>r.driverDocId===actor.person.id).map(rewardProjection);
+   return {code,counts,canReview:actor.review,canConfigureRewards:executive(actor),monetaryRewardsEnabled:false,
+     rewardOptions:REWARD_OPTIONS,rewards,approvedRewards:approved,leaderboard:safeLeaderboard(qualified.docs.map(d=>d.data()),new Map(roster.docs.map(d=>[d.id,d.data()])),now),month:monthET(now),milestones:MILESTONES.map(([threshold,,title])=>({threshold,title,rank:RANKS[threshold]}))};
+ }
+ if(op==="referralRewardConfig"){
+   const proposed=input.rewards;
+   if(!proposed||typeof proposed!=="object"||Array.isArray(proposed)||Object.keys(proposed).length!==MILESTONES.length||
+     MILESTONES.some(([n])=>!Object.hasOwn(REWARD_OPTIONS,proposed[n]))||input.monetaryRewardsEnabled===true)
+     fail("invalid-argument","Select only supported non-monetary rewards for every milestone.");
+   await db.runTransaction(async tx=>{
+     const actor=await access(ref=>tx.get(ref));
+     if(!executive(actor))fail("permission-denied","CEO or COO approval is required to configure rewards.");
+     const existing=await tx.get(configRef);
+     const patch={rewards:Object.fromEntries(MILESTONES.map(([n])=>[n,proposed[n]])),monetaryRewardsEnabled:false,updatedAt:FieldValue.serverTimestamp(),updatedBy:uid};
+     if(existing.exists)tx.update(configRef,patch);else tx.create(configRef,patch);
+   });
+   return {success:true};
+ }
+ if(op==="referralRewardQueue"){
+   const actor=await access(ref=>ref.get());if(!actor.review)fail("permission-denied","HR or executive access is required.");
+   const [qualified,roster,config,issued]=await Promise.all([
+     refs.where("status","==","Qualified").get(),drivers.get(),configRef.get(),grants.get()
+   ]);
+   const rewards=rewardConfig(config), counts=new Map(), granted=new Set(issued.docs.map(d=>d.id)), owners=new Map();
+   for(const d of roster.docs){const key=d.data().authUid;if(key)owners.set(key,(owners.get(key)||0)+1);}
+   for(const row of qualified.docs){
+     const r=row.data(),key=r.referrerDriverDocId;
+     const c=counts.get(key)||new Map();c.set(r.referrerUid,(c.get(r.referrerUid)||0)+1);counts.set(key,c);
+   }
+   const rows=[];
+   for(const d of roster.docs){
+     const member=d.data(),count=counts.get(d.id)?.get(member.authUid)||0;
+     if(!member.authUid||owners.get(member.authUid)!==1||!currentActive(member)||!memberCode(member))continue;
+     for(const [threshold] of MILESTONES){
+       const option=rewards[threshold];
+       if(count<threshold||option==="none"||granted.has(rewardKey(d.id,threshold)))continue;
+       rows.push({driverDocId:d.id,name:name(member),threshold,rank:RANKS[threshold],option,label:REWARD_OPTIONS[option],count,canApprove:member.authUid!==uid});
+     }
+   }
+   return {rows:rows.slice(0,250),total:rows.length};
+ }
+ if(op==="referralRewardApprove"){
+   if(input.confirmed!==true||typeof input.driverDocId!=="string"||!input.driverDocId||input.driverDocId.includes("/")||input.driverDocId.length>150||
+     !MILESTONES.some(([n])=>n===input.threshold)||!Object.hasOwn(REWARD_OPTIONS,input.option)||input.option==="none")
+     fail("invalid-argument","Select and confirm a non-monetary reward.");
+   await db.runTransaction(async tx=>{
+     const actor=await access(ref=>tx.get(ref));if(!actor.review)fail("permission-denied","HR or executive access is required.");
+     const ref=grants.doc(rewardKey(input.driverDocId,input.threshold));
+     const [memberSnap,config,prior,existing]=await Promise.all([
+       tx.get(drivers.doc(input.driverDocId)),tx.get(configRef),
+       tx.get(refs.where("referrerDriverDocId","==",input.driverDocId)),tx.get(ref)
+     ]);
+     const member=memberSnap.exists?memberSnap.data():null;
+     if(!member||!member.authUid||member.authUid===uid||!currentActive(member))
+       fail("failed-precondition","Another authorized reviewer must approve rewards for an active member.");
+     const [owner,code]=await Promise.all([tx.get(drivers.where("authUid","==",member.authUid).limit(2)),registeredCode(tx,db,memberSnap.id,member)]);
+     if(owner.docs.length!==1||owner.docs[0].id!==memberSnap.id||!code)fail("failed-precondition","Member registration is unavailable.");
+     if(existing.exists)fail("already-exists","Reward already approved.");
+     const count=prior.docs.filter(d=>d.data().status==="Qualified"&&d.data().referrerUid===member.authUid).length;
+     if(count<input.threshold||rewardConfig(config)[input.threshold]!==input.option)fail("failed-precondition","Eligibility or reward configuration changed. Refresh to review.");
+     tx.create(ref,{driverDocId:memberSnap.id,driverUid:member.authUid,threshold:input.threshold,option:input.option,
+       approvedAt:FieldValue.serverTimestamp(),approvedBy:uid,approvedByName:actor.actorName,status:"Approved",monetary:false});
+   });
+   return {success:true};
  }
  if(op==="referralReviewList"){
    const actor=await access(ref=>ref.get());if(!actor.review)fail("permission-denied","HR or executive access is required.");

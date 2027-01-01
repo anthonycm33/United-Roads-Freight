@@ -117,7 +117,7 @@ exports.manageLeadership = onCall({
   if (["performanceRoster","performanceDetail"].includes(operation)) return await handlePerformance(request, { db, HttpsError });
   if (["publicTestimonials","testimonialMine","testimonialList","testimonialSubmit","testimonialWithdraw","testimonialModerate"].includes(operation)) return await handleTestimonials(request, { db, FieldValue, HttpsError });
   if (operation === "referralApplication" || operation === "driverApplicationV2") return await handleApplication(request, { db, FieldValue, HttpsError });
-  if (["referralDashboard","referralReviewList","referralQualify"].includes(operation)) return await handleReferral(request, { db, FieldValue, HttpsError });
+  if (["referralDashboard","referralReviewList","referralQualify","referralRewardConfig","referralRewardQueue","referralRewardApprove"].includes(operation)) return await handleReferral(request, { db, FieldValue, HttpsError });
   if (operation === "deleteMemberRequest") return await handleRequestDeletion(request, { db, FieldValue, HttpsError });
   if (["departmentReports","submitDepartmentReport","ackDepartmentReport"].includes(operation)) return await handleDepartmentReports(request, { db, FieldValue, HttpsError });
   if (operation === "personnelList" || operation === "personnelDetail") return await handlePersonnel(request, { db, HttpsError });
