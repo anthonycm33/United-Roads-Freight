@@ -1,5 +1,6 @@
 "use strict";
 const {createHash}=require("node:crypto");
+const {graduationEntry}=require("./trainingManagement");
 const MANAGERS=new Set(["admin","coo","hr","chro","director_operations","operations_manager"]);
 const EXECUTIVES=new Set(["admin","coo"]);
 const OPERATIONS=new Set(["employeeIdAudit","employeeIdMigrate","employeeIdClearOrientation"]);
@@ -138,6 +139,8 @@ async function handleEmployeeIdOperation(request,{db,FieldValue,HttpsError}){
   if(!existing)tx.create(ledger.doc(assignedId),{driverDocId:target.id,issuedAt:now,issuedBy:uid,source:fast?"fast-track":"orientation"});
   tx.set(controlRef,{highWater:Math.max(p.highWater,n)},{merge:true});
   tx.update(drivers.doc(target.id),updated);
+  // Preserve verified graduation attribution when the existing clearance workflow removes the active record.
+  tx.create(db.collection("trainingGraduations").doc(target.id),graduationEntry(actual,driverUid,uid,now,fast));
   tx.delete(trainingRef);
   return {assignedId};
  });

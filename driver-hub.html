@@ -375,9 +375,15 @@ body.authenticated .panel{width:100%;padding:26px}
         <button type="button" data-view="referrals" id="referral-nav" hidden>Driver Referrals</button>
         <button type="button" data-view="performance" id="performance-nav" hidden>My Performance</button>
         <button type="button" data-view="testimonials" id="testimonial-nav" hidden>Driver Reviews</button>
-        <button type="button" data-view="training">Training</button>
         <button type="button" id="handbook-nav" data-view="handbook" hidden>Company Handbook</button>
         <button type="button" data-view="requests">Requests</button>
+      </div>
+    </div>
+    <div class="dashboard-nav-group" data-category="training">
+      <button class="dashboard-nav-trigger" type="button" aria-expanded="false" aria-controls="hub-menu-training"><span>Training Center</span> <span id="training-group-due" class="applications-count" hidden></span></button>
+      <div id="hub-menu-training" class="dashboard-nav-panel" hidden>
+        <button type="button" data-view="training">My Training</button>
+        <button type="button" data-view="training-management" id="training-management-nav" hidden>Training Management <span id="training-due-badge" class="applications-count" hidden></span></button>
       </div>
     </div>
     <div class="dashboard-nav-group" data-category="operations">
@@ -605,13 +611,21 @@ body.authenticated .panel{width:100%;padding:26px}
     <p class="muted">You can edit your personal details. HR controls your department role, company rank, and assigned truck.</p>
   </section>
   <section id="view-training" class="dash-section">
-    <div class="eyebrow">Driver development</div><h2>Training Center</h2>
+    <div class="eyebrow">Training Center</div><h2>My Training</h2>
     <p class="muted">Mandatory driver training · One-week program</p>
     <div id="training-summary" class="dash-grid">
       <article class="dash-card"><h3>My Status</h3><p id="training-status">Loading training…</p></article>
       <article class="dash-card"><h3>Progress</h3><p id="training-progress">—</p></article>
       <article class="dash-card"><h3>Assigned Trainer</h3><p id="training-trainer">—</p></article>
     </div>
+    <button id="training-my-refresh" type="button" class="secondary">Refresh my training</button>
+    <div id="training-my-records" class="training-records"><div class="empty-state">Loading your training records…</div></div>
+  </section>
+  <section id="view-training-management" class="dash-section">
+    <div class="eyebrow">Training Center</div><h2>Training Management Center</h2>
+    <p class="muted">ATS orientation, trainer assignments, schedules and final clearance.</p>
+    <button id="training-management-refresh" type="button" class="secondary">Refresh training</button>
+    <p id="training-management-status" class="status" role="status" aria-live="polite"></p>
     <div id="training-management-summary" style="display:none;margin:18px 0">
       <div class="eyebrow">Training overview</div><h3>Training Dashboard</h3>
       <div class="dash-grid">
@@ -621,8 +635,22 @@ body.authenticated .panel{width:100%;padding:26px}
         <article class="dash-card"><h3>Completed / Passed</h3><p id="training-count-completed">0</p></article>
         <article class="dash-card"><h3>Needs Retraining</h3><p id="training-count-retraining">0</p></article>
         <article class="dash-card"><h3>Awaiting Trainer</h3><p id="training-count-unassigned">0</p></article>
+        <article class="dash-card"><h3>Due / Overdue</h3><p id="training-count-due">0</p></article>
+        <article class="dash-card"><h3>Ready for Clearance</h3><p id="training-count-ready">0</p></article>
       </div>
       <p class="muted" id="training-dashboard-scope">Live count of training records available to your role.</p>
+    </div>
+    <section class="dash-card" style="margin:16px 0">
+      <h3>Upcoming & overdue training</h3><p class="muted">Dates use Eastern time. Reminders are internal to the Hub; no external messages are sent.</p>
+      <div id="training-agenda" aria-live="polite"></div>
+    </section>
+    <section class="dash-card" style="margin:16px 0">
+      <h3>Trainer performance</h3><p class="muted">Current assigned records and verified graduations recorded after this feature launches. Fast-track clearances are separate from standard graduations.</p>
+      <div id="training-performance"></div>
+    </section>
+    <div class="profile-grid" style="margin:14px 0">
+      <label>Search training records<input id="training-filter-name" type="search" placeholder="Driver or trainer name"></label>
+      <label>Filter<select id="training-filter-status"><option value="all">All records</option><option value="unassigned">Awaiting trainer</option><option value="due">Due / overdue</option><option value="ready">Ready for clearance</option><option value="failed">Needs retraining</option><option value="in_progress">In progress</option><option value="not_started">Not started</option></select></label>
     </div>
     <div id="training-records" class="training-records"><div class="empty-state">Loading your training records…</div></div>
     <div id="training-admin" class="dash-card" style="display:none;margin-top:20px">
@@ -1916,7 +1944,7 @@ function trainingDisclosure(key, title, note, openKeys, className = "training-ta
   details.append(summary,body);
   return {details,body,summaryNote};
 }
-function renderTrainingRecords(list, records, openKeys) {
+function renderTrainingRecords(list, records, openKeys, management = true) {
   const groups = new Map();
   for (const record of records) {
     const key = record.data.driverUid || "record:" + record.id;
@@ -1925,20 +1953,20 @@ function renderTrainingRecords(list, records, openKeys) {
   }
   const sorted = [...groups.entries()].sort((a,b) => (a[1][0].data.driverName || "").localeCompare(b[1][0].data.driverName || ""));
   for (const [key, group] of sorted) {
-    const canEdit = data => trainingIsExecutive || trainingIsHR || (trainingIsTrainer && data.trainerUid === currentUser.uid);
+    const canEdit = data => management && (trainingIsExecutive || trainingIsHR || (trainingIsTrainer && data.trainerUid === currentUser.uid));
     if (group.length === 1) {
       const {id,data} = group[0];
-      list.appendChild(makeTrainingCard(data,id,canEdit(data),openKeys));
+      list.appendChild(makeTrainingCard(data,id,canEdit(data),openKeys,false,management));
     } else {
       const panel = trainingDisclosure("driver:"+key, group[0].data.driverName || "Driver Training", group.length+" training records", openKeys, "training-driver-panel");
       group.sort((a,b) => String(b.data.startDate || "").localeCompare(String(a.data.startDate || "")) || a.id.localeCompare(b.id));
-      for (const {id,data} of group) panel.body.appendChild(makeTrainingCard(data,id,canEdit(data),openKeys,true));
+      for (const {id,data} of group) panel.body.appendChild(makeTrainingCard(data,id,canEdit(data),openKeys,true,management));
       list.appendChild(panel.details);
     }
   }
 }
 
-function makeTrainingCard(record, recordId, canEdit, openKeys = new Set(), multiple = false) {
+function makeTrainingCard(record, recordId, canEdit, openKeys = new Set(), multiple = false, management = true) {
   const key = "record:" + recordId;
   const task = (id, title, note = "") => trainingDisclosure(key + ":" + id, title, note, openKeys);
   const recordPanel = trainingDisclosure(key, multiple ? "Training record" : (record.driverName || "Driver Training Record"),
@@ -1962,6 +1990,10 @@ function makeTrainingCard(record, recordId, canEdit, openKeys = new Set(), multi
   const fill = document.createElement("div"); fill.className = "progress-fill"; fill.style.width = progress + "%";
   track.appendChild(fill); overview.body.appendChild(track);
   recordPanel.summaryNote.textContent = trainingStatusText(record.status) + " · " + progress + "%" + (multiple ? " · " + (record.startDate || "No start date") : "");
+
+  const schedulePanel=task("schedule","Training & road test schedule");
+  renderTrainingSchedule(schedulePanel.body,record,recordId,canEdit);
+  card.appendChild(schedulePanel.details);
 
   const dayInputs = [];
   const progressPanel = task("progress", "Training checklist & progress", completedDays + "/7 days");
@@ -1997,7 +2029,7 @@ function makeTrainingCard(record, recordId, canEdit, openKeys = new Set(), multi
   const notes = document.createElement("p"); notes.textContent = "Trainer notes: " + safeText(record.notes); overview.body.appendChild(notes);
   if (record.completionDate) { const done = document.createElement("p"); done.textContent = "Completion date: " + record.completionDate; overview.body.appendChild(done); }
 
-  if (trainingIsExecutive || trainingIsHR) {
+  if (management && (trainingIsExecutive || trainingIsHR)) {
     const assignForm=document.createElement("form");
     assignForm.className="training-edit-form";
     const trainerLabel=document.createElement("label");trainerLabel.textContent="Find and assign trainer";
@@ -2185,7 +2217,7 @@ function makeTrainingCard(record, recordId, canEdit, openKeys = new Set(), multi
     const approvalInfo=document.createElement("p");
     approvalInfo.textContent="Supervisor approval: "+approvalStatus+(roadTest.approvalName?" · Reviewed by "+roadTest.approvalName:"");
     roadTestWrap.appendChild(approvalInfo);
-    if ((trainingIsExecutive||trainingIsHR) && approvalStatus==="PENDING") {
+    if (management && (trainingIsExecutive||trainingIsHR) && approvalStatus==="PENDING") {
       const approvalActions=document.createElement("div");
       approvalActions.className="training-edit-form";
       const approvalHeading=document.createElement("h4");approvalHeading.textContent="Training Supervisor Review";approvalActions.appendChild(approvalHeading);
@@ -2226,7 +2258,7 @@ function makeTrainingCard(record, recordId, canEdit, openKeys = new Set(), multi
   // Show final-clearance requirements explicitly so a missing condition is visible.
   const requirements=orientationRequirements(record);
   const [trainingPassed,orientationDaysComplete,roadTestPassed,supervisorApproved]=requirements.map(([,met])=>met);
-  if(trainingIsExecutive||trainingIsHR){
+  if(management&&(trainingIsExecutive||trainingIsHR)){
     const clearancePanel=task("clearance", "Final Orientation Clearance");
     const clearance=clearancePanel.body;clearance.classList.add("training-edit-form");
     const checklist=document.createElement("ul");
@@ -3250,59 +3282,117 @@ async function loadApplications() {
 
 document.getElementById("application-status-filter")?.addEventListener("change",loadApplications);
 
+let trainingLoadSequence=0,trainingManagementRows=[];
+const tEl=id=>document.getElementById(id);
+const tNode=(tag,value,cls)=>{const e=document.createElement(tag);if(value!=null)e.textContent=value;if(cls)e.className=cls;return e;};
+const appointmentLabels={orientation:"Orientation",roadTest:"Road test",followUp:"Follow-up"};
+function easternToday(now=new Date()){
+ const parts=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);
+ return ["year","month","day"].map(key=>parts.find(p=>p.type===key).value).join("-");
+}
+function trainingAgenda(r,today=easternToday()){
+ const s=r.trainingSchedule||{},tasks=[];
+ const done=Array.isArray(r.dayChecks)&&r.dayChecks[0]===true;
+ const evaluated=!!r.roadTest?.submittedAt&&String(r.roadTest.result||"").toUpperCase()==="PASSED";
+ for(const [key,label] of Object.entries(appointmentLabels)){
+  const item=s[key];if(!item?.date||(key==="orientation"&&done)||(key==="roadTest"&&evaluated))continue;
+  tasks.push({label,date:item.date,time:item.time||"",due:item.date<=today});
+ }
+ if(r.startDate&&/^\d{4}-\d{2}-\d{2}$/.test(r.startDate)&&!orientationRequirements(r).every(([,met])=>met)){
+  const date=new Date(r.startDate+"T00:00:00Z");if(Number.isFinite(+date)){date.setUTCDate(date.getUTCDate()+6);const due=date.toISOString().slice(0,10);tasks.push({label:"Seven-day program target",date:due,time:"",due:due<=today});}
+ }
+ return tasks;
+}
+function renderTrainingSchedule(body,record,id,canEdit){
+ const s=record.trainingSchedule||{};
+ if(!canEdit){for(const [key,label] of Object.entries(appointmentLabels)){const item=s[key];body.append(tNode("p",label+": "+(item?.date?item.date+(item.time?" at "+item.time+" ET":" (ET)"):"Not scheduled")));}return;}
+ const form=tNode("form",null,"training-edit-form"),fields={};
+ form.append(tNode("p","Dates and times are Eastern. Clear both fields to remove an appointment. Follow-up dates stay due until rescheduled or cleared.","muted"));
+ for(const [key,label] of Object.entries(appointmentLabels)){
+  const row=tNode("div",null,"profile-grid"),d=tNode("label",label+" date"),ti=tNode("label",label+" time (optional)");
+  const date=tNode("input"),time=tNode("input");date.type="date";date.value=s[key]?.date||"";time.type="time";time.value=s[key]?.time||"";d.append(date);ti.append(time);row.append(d,ti);form.append(row);fields[key]={date,time};
+ }
+ const button=tNode("button","SAVE SCHEDULE"),msg=tNode("p","","status");button.type="submit";msg.setAttribute("role","status");form.append(button,msg);
+ form.addEventListener("submit",async event=>{event.preventDefault();const owner=currentUser?.uid;if(!owner||auth.currentUser?.uid!==owner)return;button.disabled=true;msg.textContent="Saving schedule…";
+  try{const schedule=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,{date:v.date.value,time:v.time.value}]));
+   await manageLeadership({operation:"trainingScheduleSave",recordId:id,expectedTrainerUid:record.trainerUid||"",revision:s.revision||0,schedule});
+   if(auth.currentUser?.uid===owner){msg.textContent="Schedule saved.";await loadTraining();}
+  }catch(error){msg.textContent=error.message||"Unable to save schedule.";}finally{button.disabled=false;}
+ });body.append(form);
+}
+function resetTrainingManagement(){
+ trainingLoadSequence++;trainingManagementRows=[];trainingIsExecutive=false;trainingIsHR=false;trainingIsTrainer=false;trainingDirectory=[];
+ tEl("training-management-nav").hidden=true;
+ for(const id of ["training-admin","trainer-management-panel","training-management-summary"])tEl(id).style.display="none";
+ for(const id of ["training-records","training-my-records","training-agenda","training-performance","trainer-management-results"])tEl(id).replaceChildren();
+ for(const id of ["training-due-badge","training-group-due"]){tEl(id).hidden=true;tEl(id).textContent="";}
+ for(const id of ["training-status","training-progress","training-trainer","training-management-status"])tEl(id).textContent="—";
+ tEl("training-filter-name").value="";tEl("training-filter-status").value="all";
+ for(const id of ["training-driver","training-trainer-select"]){const select=tEl(id);while(select.options.length>1)select.remove(1);}
+}
+function renderTrainingReminders(){
+ if(!(trainingIsExecutive||trainingIsHR||trainingIsTrainer))return;
+ const today=easternToday(),items=trainingManagementRows.flatMap(({data:r})=>trainingAgenda(r,today).map(a=>({...a,name:r.driverName||"Driver"}))).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+ const due=items.filter(x=>x.due),count=trainingManagementRows.filter(({data:r})=>trainingAgenda(r,today).some(a=>a.due)).length;
+ tEl("training-count-due").textContent=count;
+ for(const id of ["training-due-badge","training-group-due"]){const badge=tEl(id);badge.hidden=!count;badge.textContent=count?String(count):"";badge.setAttribute("aria-label",count+" training records due or overdue");}
+ const list=tEl("training-agenda");list.replaceChildren();
+ if(!items.length)list.append(tNode("p","No scheduled or outstanding training deadlines.","muted"));
+ else for(const item of items.slice(0,25))list.append(tNode("p",(item.due?(item.date<today?"Overdue · ":"Due today · "):"Upcoming · ")+item.date+(item.time?" "+item.time+" ET":" ET")+" — "+item.name+" · "+item.label,item.due?"status":"muted"));
+ if(items.length>25)list.append(tNode("p","Showing first 25 of "+items.length+" scheduled tasks. Filter individual records below.","muted"));
+}
+function filterTrainingRecords(){
+ const list=tEl("training-records"),keys=new Set([...list.querySelectorAll("details[data-training-key][open]")].map(n=>n.dataset.trainingKey)),term=tEl("training-filter-name").value.trim().toLowerCase(),filter=tEl("training-filter-status").value;
+ const rows=trainingManagementRows.filter(({data:r})=>!term||String(r.driverName||"").toLowerCase().includes(term)||String(r.trainerName||"").toLowerCase().includes(term)).filter(({data:r})=>filter==="all"||(filter==="unassigned"?!r.trainerUid:filter==="due"?trainingAgenda(r).some(x=>x.due):filter==="ready"?orientationRequirements(r).every(([,ok])=>ok):String(r.status||"not_started")===filter));
+ list.replaceChildren();if(rows.length)renderTrainingRecords(list,rows,keys);else list.append(tNode("div","No matching training records.","empty-state"));
+}
+async function renderTrainerPerformance(owner,seq){
+ const section=tEl("training-performance");section.textContent="Loading graduation history…";
+ try{
+  const {data}=await manageLeadership({operation:"trainingGraduationStats"});
+  if(seq!==trainingLoadSequence||auth.currentUser?.uid!==owner)return;
+  const rows=new Map(data.rows.map(r=>[r.uid,{...r,assigned:0,passed:0,tests:0}]));
+  for(const {data:r} of trainingManagementRows){const uid=r.trainerUid||"",row=rows.get(uid)||{uid,name:r.trainerName||"Unassigned",assigned:0,passed:0,tests:0,graduated:0,fastTrack:0};row.assigned++;if(r.roadTest?.submittedAt){row.tests++;if(String(r.roadTest.result||"").toUpperCase()==="PASSED")row.passed++;}rows.set(uid,row);}
+  section.replaceChildren();if(!rows.size){section.append(tNode("p","No trainer activity recorded yet.","muted"));return;}
+  for(const r of [...rows.values()].sort((a,b)=>b.graduated-a.graduated||a.name.localeCompare(b.name))){const row=tNode("div",null,"dash-card");row.append(tNode("strong",r.name),tNode("p",r.assigned+" current records · "+r.passed+"/"+r.tests+" current road tests passed · "+r.graduated+" standard graduations · "+r.fastTrack+" fast-track clearances"));section.append(row);}
+ }catch(e){if(seq===trainingLoadSequence&&auth.currentUser?.uid===owner)section.textContent="Graduation statistics unavailable. Refresh to retry.";}
+}
+for(const id of ["training-my-refresh","training-management-refresh"])tEl(id).addEventListener("click",()=>void loadTraining());
+tEl("training-filter-name").addEventListener("input",filterTrainingRecords);
+tEl("training-filter-status").addEventListener("change",filterTrainingRecords);
+setInterval(renderTrainingReminders,60000);
+
 async function loadTraining() {
-  const list=document.getElementById("training-records");
-  const summaryStatus=document.getElementById("training-status");
-  const summaryProgress=document.getElementById("training-progress");
-  const summaryTrainer=document.getElementById("training-trainer");
-  const owner = currentUser?.uid || "";
-  const openKeys = new Set(list.dataset.trainingOwner === owner ? Array.from(list.querySelectorAll("details[data-training-key][open]"), node=>node.dataset.trainingKey) : []);
-  list.dataset.trainingOwner = owner;
-  list.replaceChildren();
-  try {
-    let snap;
-    if(trainingIsExecutive||trainingIsHR) snap=await getDocs(collection(db,"trainingRecords"));
-    else if(trainingIsTrainer) snap=await getDocs(query(collection(db,"trainingRecords"),where("trainerUid","==",currentUser.uid)));
-    else snap=await getDocs(query(collection(db,"trainingRecords"),where("driverUid","==",currentUser.uid)));
-    const records=snap.docs.map(d=>({id:d.id,data:d.data()}));
-    const managementSummary=document.getElementById("training-management-summary");
-    if(trainingIsExecutive||trainingIsHR||trainingIsTrainer){
-      managementSummary.style.display="block";
-      const statuses=records.map(x=>String(x.data.status||"not_started").trim().toLowerCase().replace(/\s+/g,"_").replace(/-/g,"_"));
-      const count=values=>statuses.filter(status=>values.includes(status)).length;
-      document.getElementById("training-count-total").textContent=records.length;
-      document.getElementById("training-count-not-started").textContent=count(["not_started"]);
-      document.getElementById("training-count-in-progress").textContent=count(["in_progress"]);
-      document.getElementById("training-count-completed").textContent=count(["completed","passed"]);
-      document.getElementById("training-count-retraining").textContent=count(["failed"]);
-      document.getElementById("training-count-unassigned").textContent=records.filter(x=>!x.data.trainerUid).length;
-      document.getElementById("training-dashboard-scope").textContent=trainingIsExecutive||trainingIsHR?"Company-wide training records.":"Training records assigned to you.";
-    } else if(managementSummary) managementSummary.style.display="none";
-    const own=records.find(x=>x.data.driverUid===owner)?.data;
-    let cleared=false,fastTrack=null;
-    if (!own && owner) {
-      try {
-        const profiles=await getDocs(query(collection(db,"drivers"),where("authUid","==",owner)));
-        cleared=profiles.size===1&&approvedOrientation(profiles.docs[0].data());
-        if(cleared)fastTrack=profiles.docs[0].data().orientationFastTrack||null;
-      } catch(error) { console.warn("Could not check orientation clearance:",error); }
-    }
-    if(auth.currentUser?.uid!==owner||currentUser?.uid!==owner)return;
-    const label=own?trainingStatusText(own.status):fastTrack?"Orientation approved (fast-track)":cleared?"Completed":"Not Assigned";
-    const progress=own?Math.max(0,Math.min(100,Number(own.progress)||0)):fastTrack?Math.round(Math.max(0,Math.min(7,Number(fastTrack.completedDays)||0))/7*100):cleared?100:0;
-    summaryStatus.textContent=label;
-    summaryProgress.textContent=progress+"%";
-    summaryTrainer.textContent=own?safeText(own.trainerName):cleared?"Orientation approved":"Not assigned";
-    showValue("overview-training",label,"Training status unavailable");
-    showValue("overview-training-progress","Progress: "+progress+"%","Progress: "+progress+"%");
-    const overviewBar=document.getElementById("overview-training-bar");if(overviewBar)overviewBar.style.width=progress+"%";
-    if(!records.length){
-      list.innerHTML='<div class="empty-state"></div>';
-      list.firstElementChild.textContent=cleared?"Orientation approved. No remaining training records.":"No training records to display.";
-      return;
-    }
-    renderTrainingRecords(list, records, openKeys);
-  } catch(error){console.error("Training load error:",error);list.innerHTML='<div class="empty-state">Training records could not be loaded. Check Firestore permissions and assigned trainer details.</div>';summaryStatus.textContent="Unavailable";}
+ const owner=currentUser?.uid;if(!owner||auth.currentUser?.uid!==owner)return;
+ const seq=++trainingLoadSequence,valid=()=>seq===trainingLoadSequence&&auth.currentUser?.uid===owner&&currentUser?.uid===owner;
+ const list=tEl("training-my-records"),openKeys=new Set([...list.querySelectorAll("details[data-training-key][open]")].map(n=>n.dataset.trainingKey));
+ const manager=trainingIsExecutive||trainingIsHR,staff=manager||trainingIsTrainer;
+ tEl("training-management-status").textContent=staff?"Loading training records…":"";
+ try{
+  const ownSnap=await getDocs(query(collection(db,"trainingRecords"),where("driverUid","==",owner)));
+  const ownRows=ownSnap.docs.map(d=>({id:d.id,data:d.data()}));
+  const own=ownRows.sort((a,b)=>String(b.data.startDate||"").localeCompare(String(a.data.startDate||"")))[0]?.data;
+  let cleared=false,fastTrack=null;
+  if(!own){try{const profiles=await getDocs(query(collection(db,"drivers"),where("authUid","==",owner)));cleared=profiles.size===1&&approvedOrientation(profiles.docs[0].data());if(cleared)fastTrack=profiles.docs[0].data().orientationFastTrack||null;}catch(e){console.warn("Orientation check unavailable",e);}}
+  if(!valid())return;
+  const label=own?trainingStatusText(own.status):fastTrack?"Orientation approved (fast-track)":cleared?"Completed":"Not Assigned";
+  const progress=own?Math.max(0,Math.min(100,Number(own.progress)||0)):fastTrack?Math.round(Math.max(0,Math.min(7,Number(fastTrack.completedDays)||0))/7*100):cleared?100:0;
+  tEl("training-status").textContent=label;tEl("training-progress").textContent=progress+"%";tEl("training-trainer").textContent=own?safeText(own.trainerName):cleared?"Orientation approved":"Not assigned";
+  showValue("overview-training",label,"Training status unavailable");showValue("overview-training-progress","Progress: "+progress+"%","Progress: "+progress+"%");tEl("overview-training-bar").style.width=progress+"%";
+  list.replaceChildren();if(ownRows.length)renderTrainingRecords(list,ownRows,openKeys,false);else list.append(tNode("div",cleared?"Orientation approved. No remaining training records.":"No training records to display.","empty-state"));
+ }catch(e){if(valid()){list.replaceChildren(tNode("div","Your training records could not be loaded. Refresh to retry.","empty-state"));tEl("training-status").textContent="Unavailable";}}
+ if(!valid()||!staff)return;
+ try{
+  const snap=manager?await getDocs(collection(db,"trainingRecords")):await getDocs(query(collection(db,"trainingRecords"),where("trainerUid","==",owner)));
+  if(!valid())return;
+  trainingManagementRows=snap.docs.map(d=>({id:d.id,data:d.data()}));
+  tEl("training-management-summary").style.display="block";
+  const count=values=>trainingManagementRows.filter(({data:r})=>values.includes(String(r.status||"not_started").trim().toLowerCase().replace(/\s+/g,"_").replace(/-/g,"_"))).length;
+  for(const [id,value] of Object.entries({total:trainingManagementRows.length,"not-started":count(["not_started"]),"in-progress":count(["in_progress"]),completed:count(["completed","passed"]),retraining:count(["failed"]),unassigned:trainingManagementRows.filter(({data:r})=>!r.trainerUid).length,ready:trainingManagementRows.filter(({data:r})=>orientationRequirements(r).every(([,ok])=>ok)).length}))tEl("training-count-"+id).textContent=value;
+  tEl("training-dashboard-scope").textContent=manager?"Company-wide training records.":"Training records assigned to you.";
+  tEl("training-management-status").textContent="Training records loaded.";
+  renderTrainingReminders();filterTrainingRecords();void renderTrainerPerformance(owner,seq);
+ }catch(e){if(valid()){trainingManagementRows=[];tEl("training-management-summary").style.display="none";tEl("training-records").replaceChildren();tEl("training-agenda").replaceChildren();tEl("training-performance").replaceChildren();for(const id of ["training-due-badge","training-group-due"])tEl(id).hidden=true;tEl("training-management-status").textContent="Unable to load management records. Check your permissions and refresh.";}}
 }
 async function setupTraining(user) {
   currentUser=user;
@@ -3331,6 +3421,7 @@ async function setupTraining(user) {
     if(trainingIsExecutive||trainingIsHR) document.getElementById("trainer-management-panel").style.display="block";
     const operationsTrainerRoles=["director_operations","operations_manager"];
     trainingIsTrainer=role==="trainer"&&currentLeadership?.department==="Training";
+    document.getElementById("training-management-nav").hidden=!(trainingIsTrainer||trainingIsHR||trainingIsExecutive);
     const isDepartmentManager=role==="department_manager"&&!!currentLeadership?.department;
     if(trainingIsExecutive||trainingIsHR||isDepartmentManager){
       const managementNav=document.getElementById("drivers-nav");
@@ -3992,6 +4083,7 @@ dashboardItems.forEach(button => {
     if(target==="mods" && !modHub.open()) return;
     if(target==="award-management" && !awardsHub.open()) return;
     if(target==="my-awards") awardsHub.loadMine();
+    if(target==="training"||target==="training-management") void loadTraining();
     if(target==="applications") loadApplications();
     if(target==="staff-applications" && !staffApplicationHub.open()) return;
     if(target==="recruitment-management" && !recruitmentHub.open()) return;
@@ -4263,6 +4355,7 @@ onAuthStateChanged(auth, async (user) => {
   executiveHub.reset();
   staffApplicationHub.reset();
   recruitmentHub.reset();
+  resetTrainingManagement();
   stopApplicationNotifications();
   // Reset the previous account's navigation before role permissions are loaded.
   for (const id of ["applications-nav","drivers-nav","fleet-nav","leadership-nav","staff-resources-nav","award-management-nav"]) {

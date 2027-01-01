@@ -13,6 +13,7 @@ const { handleRequestDeletion } = require("./requestDeletion");
 const { handleReferral } = require("./referrals");
 const { STAFF_OPERATIONS, handleStaffApplication } = require("./staffApplications");
 const { RECRUITMENT_OPERATIONS, handleRecruitment } = require("./recruitment");
+const { TRAINING_OPERATIONS, handleTrainingManagement } = require("./trainingManagement");
 const { handlePerformance } = require("./performance");
 const { handleTestimonials } = require("./testimonials");
 const { handleApplication } = require("./applicationSubmission");
@@ -106,6 +107,7 @@ exports.manageLeadership = onCall({
       throw new HttpsError("unavailable", "The public leadership directory is temporarily unavailable.");
     }
   }
+  if (TRAINING_OPERATIONS.has(operation)) return await handleTrainingManagement(request, { db, FieldValue, HttpsError });
   if (RECRUITMENT_OPERATIONS.has(operation)) return await handleRecruitment(request, { db, FieldValue, HttpsError });
   if (STAFF_OPERATIONS.has(operation)) return await handleStaffApplication(request, { db, FieldValue, HttpsError });
   if (["performanceRoster","performanceDetail"].includes(operation)) return await handlePerformance(request, { db, HttpsError });
