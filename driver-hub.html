@@ -284,6 +284,18 @@ body.authenticated .panel{width:100%;padding:26px}
 .ap-hr-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0 18px}
 .ap-hr-heading{color:#b5d0f1;font-size:13px;font-weight:700;margin:18px 0 4px}
 @media(max-width:450px){#register-view .ap-two{grid-template-columns:1fr;gap:0}#register-view .ap-step-list{font-size:9px}#register-view .ap-progress{padding:12px}#register-view .ap-actions{flex-wrap:wrap}}
+#view-recruitment-management .rec-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:12px 0}
+#view-recruitment-management .rec-metric{padding:12px;border:1px solid #40516a;border-radius:8px;background:#0c1930}
+#view-recruitment-management .rec-metric strong{font-size:20px;display:block}
+#view-recruitment-management .rec-line{border-bottom:1px solid #40516a;padding:10px 0;overflow-wrap:anywhere}
+#view-recruitment-management .rec-case{border:1px solid #40516a;border-radius:9px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
+#view-recruitment-management .rec-case summary{cursor:pointer;font-weight:700}
+#view-recruitment-management .rec-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+#view-recruitment-management .rec-fields label{min-width:0}
+#view-recruitment-management .rec-case textarea{min-height:100px}
+#view-recruitment-management .rec-due{color:#ffca7a;font-weight:700}
+#view-recruitment-management .rec-actions{display:flex;gap:8px;flex-wrap:wrap}
+#view-recruitment-management .rec-actions button{width:auto;min-width:110px;flex:1}
 </style>
 <link rel="stylesheet" href="urf-modern.css?v=1">
 <style>
@@ -387,6 +399,7 @@ body.authenticated .panel{width:100%;padding:26px}
       <button class="dashboard-nav-trigger" type="button" aria-expanded="false" aria-controls="hub-menu-management"><span>Management</span> <span id="management-pending-count" class="applications-count" hidden></span></button>
       <div id="hub-menu-management" class="dashboard-nav-panel" hidden>
         <button type="button" data-view="applications" id="applications-nav" style="display:none">Applications <span id="applications-pending-count" class="applications-count" hidden></span></button>
+        <button type="button" data-view="recruitment-management" id="recruitment-nav" hidden>Recruitment Center <span id="recruitment-due-badge" class="applications-count" hidden></span></button>
         <button type="button" data-view="staff-applications" id="staff-applications-nav" style="display:none">Staff Applications <span id="staff-pending-count" class="applications-count" hidden></span></button>
         <button type="button" data-view="drivers" id="drivers-nav" style="display:none">Driver / Department Management</button>
         <button type="button" data-view="personnel" id="personnel-nav" hidden>Employee Personnel Files</button>
@@ -1026,6 +1039,22 @@ body.authenticated .panel{width:100%;padding:26px}
     </section>
     <div id="driver-management-list" class="training-records"><div class="empty-state">Loading driver records…</div></div>
   </section>
+<section id="view-recruitment-management" class="dash-section">
+  <div class="dashboard-head"><div><p class="eyebrow">RECRUITMENT</p><h2>Recruitment Management Center</h2><p class="muted">Manage driver applicant assignments, interviews and follow-ups. HR retains final hiring decisions.</p></div><button type="button" id="recruitment-refresh" class="secondary">REFRESH</button></div>
+  <p id="recruitment-status" class="status" role="status" aria-live="polite"></p>
+  <div id="recruitment-stats" class="dash-card"></div>
+  <div class="dash-card" id="recruitment-team-panel" hidden>
+    <h3>Recruitment team</h3><p class="muted">Only authorized HR and executive staff can grant or revoke recruiter access. This does not assign a leadership role or approve an applicant.</p>
+    <div id="recruitment-team"></div>
+    <div id="recruitment-grant-panel" hidden><label for="recruitment-search">Find an existing approved member by name or URF ID</label><input id="recruitment-search" type="search" maxlength="80"><button type="button" id="recruitment-find" class="secondary">SEARCH MEMBERS</button><div id="recruitment-search-results"></div></div>
+  </div>
+  <div class="dash-card"><div class="dashboard-head"><h3>Applicant pipeline</h3><div id="recruitment-filter-wrap" hidden><label for="recruitment-filter">Application status</label><select id="recruitment-filter"><option value="pending">Pending applications</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="all">All applications</option></select></div></div>
+    <p class="muted">Interview and follow-up dates use Eastern time. Follow-ups due today or overdue are highlighted. Recruiter recommendations are not hiring decisions.</p>
+    <label><input type="checkbox" id="recruitment-due-only" style="width:auto"> Show only follow-ups due on this page</label>
+    <div id="recruitment-cases"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="recruitment-first" class="secondary" hidden>FIRST PAGE</button><button type="button" id="recruitment-more" class="secondary" hidden>NEXT PAGE</button></div>
+  </div>
+</section>
 <section id="view-staff-applications" class="dash-section">
   <div class="eyebrow">Human resources</div><h2>Staff &amp; Leadership Applications</h2>
   <p class="muted">Review staff candidates. Approval is a hiring decision only; assign accounts and roles separately through authorized administration.</p>
@@ -1273,6 +1302,7 @@ import { createAwardsHub } from "./awards-ui.js?v=2";
 import { createModHub } from "./mod-ui.js?v=6";
 import { createConvoyHub } from "./convoy-ui.js?v=2";
 import { createNotificationHub } from "./notification-ui.js?v=1";
+import { createRecruitmentHub } from "./recruitment-ui.js?v=1";
 import { createStaffApplicationHub } from "./staff-application-ui.js?v=3";
 import { createExecutiveHub } from "./executive-ui.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -1321,6 +1351,7 @@ const db = getFirestore(app);
 const functions = getFunctions(app, "us-central1");
 const manageLeadership = httpsCallable(functions, "manageLeadership");
 const staffApplicationHub=createStaffApplicationHub({auth,manageLeadership});
+const recruitmentHub=createRecruitmentHub({auth,manageLeadership,onNavChange:()=>syncDashboardMenus()});
 const testimonialsHub=createTestimonialsHub({auth,manageLeadership});
 const performanceHub=createPerformanceHub({auth,manageLeadership});
 const referralHub=createReferralHub({auth,manageLeadership});
@@ -3963,6 +3994,7 @@ dashboardItems.forEach(button => {
     if(target==="my-awards") awardsHub.loadMine();
     if(target==="applications") loadApplications();
     if(target==="staff-applications" && !staffApplicationHub.open()) return;
+    if(target==="recruitment-management" && !recruitmentHub.open()) return;
     if(target==="referrals") void referralHub.open();
     if(target==="testimonials") void testimonialsHub.open();
     if(target==="performance") void performanceHub.open();
@@ -4230,6 +4262,7 @@ onAuthStateChanged(auth, async (user) => {
   notificationHub.reset();
   executiveHub.reset();
   staffApplicationHub.reset();
+  recruitmentHub.reset();
   stopApplicationNotifications();
   // Reset the previous account's navigation before role permissions are loaded.
   for (const id of ["applications-nav","drivers-nav","fleet-nav","leadership-nav","staff-resources-nav","award-management-nav"]) {
@@ -4314,6 +4347,7 @@ onAuthStateChanged(auth, async (user) => {
     convoyHub.authorize(user);
     notificationHub.authorize(user,leadershipData);
     executiveHub.authorize(user, leadershipData);
+    void recruitmentHub.authorize(user);
     syncDashboardMenus();
     if(reportMember&&new URLSearchParams(window.location.search).get("review")==="1") document.getElementById("testimonial-nav").click();
     await setupTraining(user);
