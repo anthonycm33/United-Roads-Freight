@@ -402,6 +402,7 @@ body.authenticated .panel{width:100%;padding:26px}
         <button type="button" data-view="drivers" id="drivers-nav" style="display:none">Driver / Department Management</button>
         <button type="button" data-view="applications" id="applications-nav" style="display:none">Driver Applications <span id="applications-pending-count" class="applications-count" hidden></span></button>
         <button type="button" data-view="staff-applications" id="staff-applications-nav" style="display:none">Staff Applications <span id="staff-pending-count" class="applications-count" hidden></span></button>
+        <button type="button" data-view="onboarding" id="onboarding-nav" data-route-only="true" hidden>Onboarding Tracker <span id="onboarding-badge" class="applications-count" hidden></span></button>
         <button type="button" data-view="recruitment-management" id="recruitment-nav" hidden>Recruitment Center <span id="recruitment-due-badge" class="applications-count" hidden></span></button>
         <button type="button" data-view="personnel" id="personnel-nav" hidden>Personnel Files</button>
         <button type="button" data-view="employee-ids" id="employee-id-nav" data-compact-parent="drivers-nav" hidden>Employee ID Tracker</button>
@@ -638,6 +639,7 @@ body.authenticated .panel{width:100%;padding:26px}
     <div id="training-my-records" class="training-records"><div class="empty-state">Loading your training records…</div></div>
   </section>
   <section id="view-training-management" class="dash-section">
+    <div class="hub-subnav"><button class="secondary" type="button" data-onboarding-shortcut hidden>Onboarding Tracker</button></div>
     <div class="eyebrow">Training Center</div><h2>Training Management Center</h2>
     <p class="muted">ATS orientation, trainer assignments, schedules and final clearance.</p>
     <button id="training-management-refresh" type="button" class="secondary">Refresh training</button>
@@ -923,6 +925,7 @@ body.authenticated .panel{width:100%;padding:26px}
       </article>
     </section>
     <section id="view-executive" class="dash-section">
+    <div class="hub-subnav"><button class="secondary" type="button" data-onboarding-shortcut hidden>Onboarding Tracker</button></div>
       <div class="exec-heading"><div><div class="eyebrow">Executive access only</div><h2>Executive Dashboard</h2><p class="muted">Company-wide operations and items awaiting review.</p></div><button type="button" id="exec-refresh" class="secondary">Refresh dashboard</button></div>
       <p id="exec-status" class="status" role="status" aria-live="polite"></p>
       <div class="exec-grid" aria-label="Company operations summary">
@@ -999,6 +1002,7 @@ body.authenticated .panel{width:100%;padding:26px}
       <div id="mod-history" class="mod-grid"></div>
     </section>
     <section id="view-fleet" class="dash-section">
+    <div class="hub-subnav"><button class="secondary" type="button" data-onboarding-shortcut hidden>Onboarding Tracker</button></div>
       <h2>ATS Fleet Management</h2>
       <p class="muted">Track the official ATS fleet and other registered equipment by model, unit number, operator and status. Official fleet totals include all catalog units; availability is shown separately.</p>
       <p id="fleet-access" class="muted"></p>
@@ -1059,6 +1063,7 @@ body.authenticated .panel{width:100%;padding:26px}
       <div class="dash-card fleet-panel"><h3>Recent assignment and status history</h3><p class="muted">The latest 50 saved changes, including who made each change.</p><div id="fleet-history"></div></div>
     </section>
     <section id="view-drivers" class="dash-section">
+    <div class="hub-subnav"><button class="secondary" type="button" data-onboarding-shortcut hidden>Onboarding Tracker</button></div>
     <div class="eyebrow" id="drivers-management-eyebrow">Management</div><h2 id="drivers-management-title">Driver Management</h2>
     <p class="muted" id="drivers-management-description">Manage driver records according to your assigned permissions.</p>
     <div class="hub-subnav"><button type="button" class="secondary" data-hub-shortcut="employee-id-nav" hidden>Employee ID Tracker</button></div>
@@ -1088,7 +1093,20 @@ body.authenticated .panel{width:100%;padding:26px}
     </section>
     <div id="driver-management-list" class="training-records"><div class="empty-state">Loading driver records…</div></div>
   </section>
+<section id="view-onboarding" class="dash-section">
+  <div class="eyebrow">Recruitment · Human Resources · Training · Operations</div><h2>Driver Onboarding Tracker</h2>
+  <p class="muted">Shared ATS onboarding progress based on existing application, training and assigned equipment records. Final decisions remain with authorized staff.</p>
+  <div class="hub-subnav"><button id="onboarding-back" type="button" class="secondary">Back to previous center</button><button id="onboarding-refresh" type="button" class="secondary">Refresh tracker</button></div>
+  <p id="onboarding-status" class="status" role="status" aria-live="polite"></p>
+  <div id="onboarding-metrics" class="dash-grid"></div>
+  <div class="profile-grid" style="margin:16px 0">
+    <label>Find driver or responsible staff<input id="onboarding-search" type="search" maxlength="120"></label>
+    <label>Stage<select id="onboarding-filter"><option value="open">Open onboarding</option><option value="all">All tracked records</option><option value="recruitment">Recruitment</option><option value="hr_review">HR review</option><option value="training">Training</option><option value="graduation">Final clearance</option><option value="operations">Operations handoff</option><option value="due">Due / needs attention</option><option value="complete">Released</option><option value="historical">Historical clearance</option><option value="inactive">Inactive</option></select></label>
+  </div>
+  <div id="onboarding-rows" class="training-records"></div>
+</section>
 <section id="view-recruitment-management" class="dash-section">
+    <div class="hub-subnav"><button class="secondary" type="button" data-onboarding-shortcut hidden>Onboarding Tracker</button></div>
   <div class="dashboard-head"><div><p class="eyebrow">RECRUITMENT</p><h2>Recruitment Management Center</h2><p class="muted">Manage driver applicant assignments, interviews and follow-ups. HR retains final hiring decisions.</p></div><button type="button" id="recruitment-refresh" class="secondary">REFRESH</button></div>
   <p id="recruitment-status" class="status" role="status" aria-live="polite"></p>
   <div id="recruitment-stats" class="dash-card"></div>
@@ -1118,6 +1136,7 @@ body.authenticated .panel{width:100%;padding:26px}
   <button type="button" id="staff-app-refresh" class="secondary">REFRESH</button><p id="staff-app-message" role="status" class="muted"></p><div id="staff-app-list"></div><button type="button" id="staff-app-more" hidden>LOAD MORE</button>
 </section>
 <section id="view-applications" class="dash-section">
+    <div class="hub-subnav"><button class="secondary" type="button" data-onboarding-shortcut hidden>Onboarding Tracker</button></div>
     <div class="eyebrow">Human resources</div><h2>Driver Applications</h2>
     <p class="muted">Review new applicants and view previous recruitment decisions.</p>
     <label for="application-status-filter">Application status</label>
@@ -1353,6 +1372,7 @@ import { createModHub } from "./mod-ui.js?v=6";
 import { createConvoyHub } from "./convoy-ui.js?v=2";
 import { createNotificationHub } from "./notification-ui.js?v=1";
 import { createRecruitmentHub } from "./recruitment-ui.js?v=1";
+import { createOnboardingHub } from "./onboarding-ui.js?v=1";
 import { createStaffApplicationHub } from "./staff-application-ui.js?v=3";
 import { createExecutiveHub } from "./executive-ui.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -1402,6 +1422,7 @@ const functions = getFunctions(app, "us-central1");
 const manageLeadership = httpsCallable(functions, "manageLeadership");
 const staffApplicationHub=createStaffApplicationHub({auth,manageLeadership});
 const recruitmentHub=createRecruitmentHub({auth,manageLeadership,onNavChange:()=>syncDashboardMenus()});
+const onboardingHub=createOnboardingHub({auth,manageLeadership,onNavChange:()=>syncDashboardMenus()});
 const testimonialsHub=createTestimonialsHub({auth,manageLeadership});
 const performanceHub=createPerformanceHub({auth,manageLeadership});
 const referralHub=createReferralHub({auth,manageLeadership});
@@ -4056,7 +4077,7 @@ const compactParent=item=>item.dataset.compactParent?document.getElementById(ite
 function syncDashboardMenus() {
   for(const item of dashboardItems){
     const parent=compactParent(item);
-    item.classList.toggle("hub-consolidated",!!parent&&dashboardItemVisible(parent));
+    item.classList.toggle("hub-consolidated",item.dataset.routeOnly==="true"||!!parent&&dashboardItemVisible(parent));
   }
   for(const shortcut of hubShortcuts){
     const route=document.getElementById(shortcut.dataset.hubShortcut);
@@ -4120,6 +4141,7 @@ dashboardItems.forEach(button => {
     if(target==="applications") loadApplications();
     if(target==="staff-applications" && !staffApplicationHub.open()) return;
     if(target==="recruitment-management" && !recruitmentHub.open()) return;
+    if(target==="onboarding" && !onboardingHub.open()) return;
     if(target==="referrals") void referralHub.open();
     if(target==="testimonials") void testimonialsHub.open();
     if(target==="performance") void performanceHub.open();
@@ -4395,6 +4417,7 @@ onAuthStateChanged(auth, async (user) => {
   executiveHub.reset();
   staffApplicationHub.reset();
   recruitmentHub.reset();
+  onboardingHub.reset();
   resetTrainingManagement();
   stopApplicationNotifications();
   // Reset the previous account's navigation before role permissions are loaded.
@@ -4481,6 +4504,7 @@ onAuthStateChanged(auth, async (user) => {
     notificationHub.authorize(user,leadershipData);
     executiveHub.authorize(user, leadershipData);
     void recruitmentHub.authorize(user);
+    void onboardingHub.authorize(user);
     syncDashboardMenus();
     if(reportMember&&new URLSearchParams(window.location.search).get("review")==="1") document.getElementById("testimonial-nav").click();
     await setupTraining(user);
