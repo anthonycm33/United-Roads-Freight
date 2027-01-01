@@ -9,7 +9,12 @@ on:
     branches: [main]
     paths:
       - "sync-trucky-stats.js"
+      - "functions/truckyMatch.js"
       - ".github/workflows/trucky-sync.yml"
+
+concurrency:
+  group: urf-trucky-sync
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -29,6 +34,9 @@ jobs:
 
       - name: Install Firebase Admin SDK
         run: npm install --no-save firebase-admin
+
+      - name: Test Trucky verification and matching
+        run: node --test functions/truckyVerification.test.js
 
       - name: Sync Trucky statistics to Firestore
         env:

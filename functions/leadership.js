@@ -4,6 +4,7 @@ const { FieldValue } = require("firebase-admin/firestore");
 const logger = require("firebase-functions/logger");
 const { db, cleanString } = require("./shared");
 const { FLEET_OPERATIONS, handleFleetOperation } = require("./fleet");
+const { TRUCKY_OPERATIONS,handleTruckyVerification } = require("./truckyVerification");
 const { AWARD_OPERATIONS, handleAwardsOperation } = require("./awards");
 const { MOD_OPERATIONS, handleModOperation } = require("./mods");
 const { fetchPublicLeadership } = require("./publicLeadership");
@@ -108,6 +109,7 @@ exports.manageLeadership = onCall({
       throw new HttpsError("unavailable", "The public leadership directory is temporarily unavailable.");
     }
   }
+  if (TRUCKY_OPERATIONS.has(operation)) return await handleTruckyVerification(request, { db, FieldValue, HttpsError });
   if (ONBOARDING_OPERATIONS.has(operation)) return await handleOnboarding(request, { db, FieldValue, HttpsError });
   if (TRAINING_OPERATIONS.has(operation)) return await handleTrainingManagement(request, { db, FieldValue, HttpsError });
   if (RECRUITMENT_OPERATIONS.has(operation)) return await handleRecruitment(request, { db, FieldValue, HttpsError });

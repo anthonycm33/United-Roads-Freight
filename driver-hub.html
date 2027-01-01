@@ -611,8 +611,10 @@ body.authenticated .panel{width:100%;padding:26px}
       <label for="trucky-steam-id">SteamID64</label>
       <input id="trucky-steam-id" type="text" inputmode="numeric" maxlength="17" placeholder="Example: 7656119XXXXXXXXXX" autocomplete="off" style="width:100%;box-sizing:border-box;padding:12px;border-radius:7px;border:1px solid #435873;background:#081321;color:#fff;font:inherit;margin-top:6px">
       <p id="trucky-link-status" class="muted" role="status" aria-live="polite">Not linked yet.</p>
-      <button type="button" id="trucky-link-submit">SAVE STEAM ID</button>
-      <p class="muted">Your ID is saved privately to your URF driver record. Linking status will update after the company Trucky member match is verified.</p>
+      <p id="trucky-attempt" class="muted">Last verification attempt: —</p>
+      <div class="hub-subnav"><button type="button" id="trucky-link-submit">Save SteamID64</button>
+      <button type="button" class="secondary" id="trucky-verify-refresh">Check Trucky Verification</button></div>
+      <p class="muted">Your ID is saved privately to your URF driver record. Checking reads the last server result. An exact SteamID64 match is verified by the hourly Trucky company sync (minute 17); saving a new ID does not trigger a new sync.</p>
     </article>
 
     <h3>Edit My Personal Details</h3>
@@ -938,6 +940,16 @@ body.authenticated .panel{width:100%;padding:26px}
         <article class="exec-metric"><small>FLEET TRUCKS</small><strong id="exec-trucks">—</strong><span class="muted">Registered non-retired tractors</span><button type="button" class="secondary" data-exec-target="fleet">Fleet management</button></article>
         <article class="exec-metric"><small>FLEET TRAILERS</small><strong id="exec-trailers">—</strong><span class="muted">Registered non-retired trailers</span><button type="button" class="secondary" data-exec-target="fleet">Fleet management</button></article>
       </div>
+      <article class="dash-card" id="trucky-exec-panel" hidden>
+        <h3>Trucky Verification Dashboard</h3>
+        <p class="muted">Review active URF member links and the latest server verification attempt. No Steam IDs are shown in the company roster.</p>
+        <div class="exec-actions"><button type="button" class="secondary" id="trucky-exec-refresh">Refresh verification results</button>
+        <a class="button secondary" href="https://github.com/anthonycm33/United-Roads-Freight/actions/workflows/trucky-sync.yml" target="_blank" rel="noopener noreferrer">Run manual Trucky sync in GitHub</a></div>
+        <p class="muted">Repository-authorized executives can open GitHub, select Run workflow → main → Run workflow, wait for success, then refresh here. Driver Hub itself does not hold GitHub or Trucky API credentials.</p>
+        <p id="trucky-exec-summary"></p><p id="trucky-exec-status" role="status" aria-live="polite" class="muted"></p>
+        <label for="trucky-exec-filter">Verification status</label><select id="trucky-exec-filter"><option value="">All active members</option><option value="unverified">Needs verification</option><option value="verified">Verified</option><option value="no_match">No matching member</option><option value="waiting">Awaiting next sync</option><option value="not_linked">Not linked</option></select>
+        <div style="overflow-x:auto;margin-top:12px"><table class="fleet-table" aria-label="Trucky membership verification"><thead><tr><th>Driver</th><th>Employee ID</th><th>Status</th><th>Verification details</th><th>Last attempt</th></tr></thead><tbody id="trucky-exec-rows"></tbody></table></div>
+      </article>
       <article class="dash-card"><h3>Company administration</h3><div class="exec-actions">
         <button type="button" class="secondary" data-exec-target="leadership">Leadership administration</button>
         <button type="button" class="secondary" data-exec-target="mods">Company downloads</button>
@@ -1374,6 +1386,7 @@ import { createRecruitmentHub } from "./recruitment-ui.js?v=1";
 import { createOnboardingHub } from "./onboarding-ui.js?v=1";
 import { createStaffApplicationHub } from "./staff-application-ui.js?v=3";
 import { createExecutiveHub } from "./executive-ui.js?v=1";
+import { createTruckyVerificationHub } from "./trucky-verification-ui.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
 
@@ -1441,7 +1454,7 @@ const notificationHub = createNotificationHub({auth, db, collection, query, wher
   }});
 
 const executiveHub = createExecutiveHub({auth, db, doc, getDocFromServer, collection, query, where, getCountFromServer, manageLeadership});
-const linkTruckySteamId = httpsCallable(functions, "linkTruckySteamId");
+const truckyHub = createTruckyVerificationHub({auth,manageLeadership});
 const driverApplication = httpsCallable(functions, "driverApplication");
 
 const form = document.getElementById('login-form');
@@ -4131,7 +4144,7 @@ dashboardItems.forEach(button => {
   button.addEventListener("click", () => {
     if (!dashboardItemVisible(button)) return;
     const target = button.dataset.view;
-    if(target==="executive" && !executiveHub.open()) return;
+    if(target==="executive"){if(!executiveHub.open()) return;void truckyHub.loadRoster();}
     if(target==="fleet" && !fleetHub.open()) return;
     if(target==="mods" && !modHub.open()) return;
     if(target==="award-management" && !awardsHub.open()) return;
@@ -4337,68 +4350,6 @@ document.getElementById("event-form").addEventListener("submit",async event=>{
 document.getElementById("event-cancel-edit").addEventListener("click",resetEventForm);
 
 
-const truckySteamInput = document.getElementById("trucky-steam-id");
-const truckyLinkStatus = document.getElementById("trucky-link-status");
-const truckyLinkButton = document.getElementById("trucky-link-submit");
-if (truckyLinkButton) {
-  truckyLinkButton.addEventListener("click", async () => {
-    const steamId = (truckySteamInput?.value || "").trim();
-    if (!/^[0-9]{17}$/.test(steamId)) {
-      truckyLinkStatus.textContent = "Please enter a valid 17-digit SteamID64.";
-      return;
-    }
-    truckyLinkButton.disabled = true;
-    truckyLinkButton.textContent = "SAVING…";
-    truckyLinkStatus.textContent = "";
-    try {
-      const result = await linkTruckySteamId({ steamId });
-      truckyLinkStatus.textContent = result.data.message || "Steam ID saved. Awaiting Trucky member verification.";
-      truckyLinkButton.textContent = "STEAM ID SAVED";
-      const reminder = document.getElementById("trucky-account-reminder");
-      if (reminder) reminder.style.display = "none";
-    } catch (error) {
-      console.error("Trucky account link error:", error);
-      truckyLinkStatus.textContent = error.message || "Unable to save your Steam ID. Please try again.";
-      truckyLinkButton.disabled = false;
-      truckyLinkButton.textContent = "SAVE STEAM ID";
-    }
-  });
-}
-
-async function loadMyTruckyStats(uid) {
-  const message = document.getElementById("trucky-stats-message");
-  const set = (id, value) => { const node=document.getElementById(id); if(node) node.textContent=value; };
-  try {
-    const statsSnap = await getDoc(doc(db, "driverTruckyStats", uid));
-    if (!statsSnap.exists()) {
-      message.textContent = "Connect your Trucky account using the SteamID64 form in My Profile. Your stats will appear after the next successful company sync.";
-      return;
-    }
-    const stats = statsSnap.data();
-    if (stats.linkStatus !== "verified") {
-      message.textContent = stats.message || "Your Trucky account is awaiting verification. Please confirm you have joined the URF VTC in Trucky.";
-      return;
-    }
-    const ats=stats.ats||{};
-    const number = value => Number(value||0).toLocaleString(undefined,{maximumFractionDigits:1});
-    const money = (value,currency) => new Intl.NumberFormat(undefined,{style:"currency",currency,maximumFractionDigits:0}).format(Number(value||0));
-    const atsDistance=Number(ats.drivenDistance||0);
-    const atsJobs=Number(ats.jobs||0);
-    set("trucky-ats-distance",number(atsDistance)+" mi");
-    set("trucky-ats-jobs",number(atsJobs));
-    set("trucky-ats-revenue",money(ats.revenue,"USD"));
-    const period=stats.month&&stats.year?new Date(Number(stats.year),Number(stats.month)-1,1).toLocaleDateString(undefined,{month:"long",year:"numeric"}):"Monthly";
-    set("trucky-stats-period","ATS · "+period);
-    set("trucky-monthly-total","ATS: "+number(atsDistance)+" mi / "+number(atsJobs)+" deliveries");
-    const updated=stats.updatedAt?.toDate?.()||(stats.updatedAt?.seconds?new Date(stats.updatedAt.seconds*1000):(stats.updatedAt?new Date(stats.updatedAt):null));
-    set("trucky-last-updated","Last statistics update: "+(updated&&!Number.isNaN(updated.getTime())?updated.toLocaleString():"Not available"));
-    message.textContent="Your individual Trucky statistics are verified and up to date with the latest company sync.";
-  } catch (error) {
-    console.warn("Unable to load individual Trucky statistics:", error);
-    message.textContent = "Your statistics are not available yet. If your account is linked, an administrator may need to update Firestore read permissions for your individual stats.";
-  }
-}
-
 onAuthStateChanged(auth, async (user) => {
   resetEmployeeIds();
   resetPersonnel();
@@ -4414,6 +4365,7 @@ onAuthStateChanged(auth, async (user) => {
   convoyHub.reset();
   notificationHub.reset();
   executiveHub.reset();
+  truckyHub.reset();
   staffApplicationHub.reset();
   recruitmentHub.reset();
   onboardingHub.reset();
@@ -4502,6 +4454,7 @@ onAuthStateChanged(auth, async (user) => {
     convoyHub.authorize(user);
     notificationHub.authorize(user,leadershipData);
     executiveHub.authorize(user, leadershipData);
+    truckyHub.authorizeExecutive(user, leadershipData);
     void recruitmentHub.authorize(user);
     void onboardingHub.authorize(user);
     syncDashboardMenus();
@@ -4519,7 +4472,7 @@ onAuthStateChanged(auth, async (user) => {
     currentDriverData = driver;
     const truckyReminder = document.getElementById("trucky-account-reminder");
     if (truckyReminder) truckyReminder.style.display = driver.truckySteamId ? "none" : "";
-    await loadMyTruckyStats(user.uid);
+    await truckyHub.loadMine(user.uid);
     const name = driver.name || driver.displayName || user.displayName || user.email;
     const rank = driver.rank || driver.position || driver.role;
     const driverId = driver.driverId || driver.employeeId || "";
