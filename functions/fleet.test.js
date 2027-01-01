@@ -34,13 +34,13 @@ function fixture() {
 const update = (id,revision,status,driverDocId="",notes="")=>({id,revision,status,driverDocId,notes});
 test("seed roster, authenticated access, and read-only leadership",async()=>{
   const {call}=fixture();
-  assert.equal(SEEDS.size,183);
+  assert.equal(SEEDS.size,148);
   await assert.rejects(call(null,"fleetList"),{code:"unauthenticated"});
   await assert.rejects(call("user-a","fleetList"),{code:"permission-denied"});
   const admin=await call("exec","fleetList");
-  assert.equal(admin.assets.length,183); assert.equal(admin.drivers.length,2);
+  assert.equal(admin.assets.length,148); assert.equal(admin.drivers.length,2);
   assert.equal(admin.assets.filter(a=>a.status==="Assigned").length,8);
-  assert.equal(admin.assets.filter(a=>a.status==="Available").length,173);
+  assert.equal(admin.assets.filter(a=>a.status==="Available").length,138);
   assert.equal(admin.assets.filter(a=>a.status==="Testing").length,2);
   assert.equal(admin.assets.find(a=>a.id==="truck-2287").operator,"Anthony M");
   assert.equal(admin.assets.find(a=>a.id==="truck-2287").needsLink,true);
@@ -81,20 +81,20 @@ test("add custom unit, validate fields and reject duplicate seed number",async()
   await assert.rejects(call("exec","fleetAdd",{...payload,number:"9999",status:"Assigned"}),{code:"invalid-argument"});
   await call("fleet","fleetAdd",{...payload,number:"9999"});
   await assert.rejects(call("exec","fleetAdd",{...payload,number:"9999"}),{code:"already-exists"});
-  assert.equal((await call("exec","fleetList")).assets.length,184);
+  assert.equal((await call("exec","fleetList")).assets.length,149);
 });
 
-test("approved 90-truck and 90-trailer fleet, distinct legacy records, and existing assignment preservation",async()=>{
+test("approved 55-truck and 90-trailer fleet, distinct legacy records, and existing assignment preservation",async()=>{
   const {call,rows}=fixture();
   const before=rows.size;
   const {assets}=await call("exec","fleetList");
   const official=assets.filter(a=>a.officialFamily);
-  assert.equal(official.filter(a=>a.type==="Truck").length,90);
+  assert.equal(official.filter(a=>a.type==="Truck").length,55);
   assert.equal(official.filter(a=>a.type==="Trailer").length,90);
-  for (const [family,total] of [["T680 NG",35],["Cascadia",35],["W900 Studio",10],["W900 Flat Roof",10],["53-foot dry van",90]]) {
+  for (const [family,total] of [["T680 NG",35],["W900 Studio",10],["W900 Flat Roof",10],["53-foot dry van",90]]) {
     assert.equal(official.filter(a=>a.officialFamily===family).length,total);
   }
-  for (let n=2281;n<=2370;n++) assert.ok(official.some(a=>a.id==="truck-"+n));
+  for (let n=2281;n<=2370;n++) assert.equal(official.some(a=>a.id==="truck-"+n),n<2316||n>2350);
   for (let n=81100;n<=81189;n++) assert.ok(official.some(a=>a.id==="trailer-"+n));
   assert.equal(assets.find(a=>a.id==="truck-8793").operator,"AngryPatriot");
   assert.equal(assets.find(a=>a.id==="truck-8793").officialFamily,"");
@@ -113,4 +113,30 @@ test("approved 90-truck and 90-trailer fleet, distinct legacy records, and exist
   await call("exec","fleetUpdate",update("trailer-81189",0,"Assigned","driver-a"));
   assert.deepEqual((await call("user-a","fleetMine")).units.map(a=>a.number).sort(),["2370","81189"]);
   await assert.rejects(call("exec","fleetAdd",{type:"Truck",number:"2360",group:"Company",status:"Available",model:"W900"}),{code:"already-exists"});
+});
+
+test("discontinued Freightliners are not seeded, cannot be re-added or assigned, and preserve saved links and audit history",async()=>{
+  const {call,rows}=fixture();
+  const base={...SEEDS.get("truck-2281"),model:"Freightliner Cascadia",number:"2316",id:"truck-2316",revision:4,notes:"old notes"};
+  rows.set("fleetAssets/truck-2316",base);
+  rows.set("fleetAssets/truck-2317",{...base,number:"2317",id:"truck-2317",status:"Assigned",assignedDriverDocId:"driver-a",assignedDriverUid:"user-a",assignedName:"Anthony M"});
+  rows.set("fleetAssignmentHistory/old",{type:"Truck",number:"2316",action:"Updated",from:null,to:{status:"Available"}});
+  let list=await call("exec","fleetList");
+  assert.equal(list.assets.some(a=>a.id==="truck-2316"),false);
+  assert.equal(list.assets.find(a=>a.id==="truck-2317").officialFamily,"");
+  assert.equal(list.assets.find(a=>a.id==="truck-2317").discontinued,true);
+  assert.equal(list.history[0].number,"2316");
+  assert.deepEqual(rows.get("fleetAssets/truck-2316"),base);
+  assert.equal((await call("user-a","fleetMine")).units[0].number,"2317");
+  const add={type:"Truck",group:"Company",status:"Available",number:"2350",model:"Kenworth"};
+  await assert.rejects(call("exec","fleetAdd",add),{code:"failed-precondition"});
+  await assert.rejects(call("exec","fleetAdd",{...add,number:"9998",model:"Freightliner Cascadia"}),{code:"failed-precondition"});
+  await assert.rejects(call("exec","fleetUpdate",update("truck-2316",4,"Assigned","driver-b")),{code:"failed-precondition"});
+  await assert.rejects(call("exec","fleetUpdate",update("truck-2317",4,"Assigned","driver-b")),{code:"failed-precondition"});
+  await call("exec","fleetUpdate",update("truck-2317",4,"Retired"));
+  list=await call("exec","fleetList");
+  assert.equal(list.assets.some(a=>a.id==="truck-2317"),false);
+  assert.equal(rows.get("fleetAssets/truck-2317").status,"Retired");
+  assert.equal(list.history[0].action,"Released");
+  assert.equal((await call("user-a","fleetMine")).units.length,0);
 });
