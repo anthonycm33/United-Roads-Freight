@@ -44,7 +44,9 @@ test("public leadership contains only public display fields, custom title and co
   for(const card of cards) assert.deepEqual(Object.keys(card),["name","title","description"]);
   assert.doesNotMatch(JSON.stringify(cards),/private@example|secret-uid|Private Trainer|Private Driver/);
   leaders.ops.title="ETS Operations Manager";
-  assert.equal((await fetchPublicLeadership(mockDb(leaders)))[3].title,"ETS Operations Manager");
+  assert.equal((await fetchPublicLeadership(mockDb(leaders))).length,3);
+  leaders.ops.title="ATS and ETS2 Operations Manager";
+  assert.equal((await fetchPublicLeadership(mockDb(leaders)))[3].title,"Operations Manager");
   delete leaders.ops;
   assert.equal((await fetchPublicLeadership(mockDb(leaders))).length,3);
 });

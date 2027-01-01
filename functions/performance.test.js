@@ -11,7 +11,7 @@ function fixture(){
   ["drivers/d",{authUid:"d",name:"Departed",status:"Terminated",department:"Operations"}],
   ["leadership/a",{role:"admin"}],
   ["leadership/c",{role:"department_manager",department:"Operations"}],
-  ["driverTruckyStats/a",{linkStatus:"verified",year:2026,month:12,ats:{drivenDistance:6168,jobs:3,revenue:168380},ets2:{drivenDistance:0,jobs:0,revenue:0},updatedAt:stamp,steamId:"private"}],
+  ["driverTruckyStats/a",{linkStatus:"verified",year:2026,month:12,ats:{drivenDistance:6168,jobs:3,revenue:168380},ets2:{drivenDistance:500,jobs:12,revenue:5000},updatedAt:stamp,steamId:"private"}],
   ["fleetAssets/1",{assignedDriverUid:"a",assignedDriverDocId:"a",status:"Assigned",type:"Truck",number:"2287",model:"T680",note:"private"}],
   ["fleetAssets/2",{assignedDriverUid:"a",assignedDriverDocId:"b",status:"Assigned",number:"9999"}],
   ["driverAwards/1",{driverUid:"a",driverDocId:"a",status:"Issued",title:"Recruiter",issuedAt:stamp,reason:"private"}],
@@ -52,7 +52,7 @@ test("driver self only, global leadership authorized, department scope restricte
 });
 test("verified source projection, stable fleet/referral linkage and no private fields",async()=>{
  const f=fixture();const a=await f.call("a","performanceDetail");
- assert.equal(a.stats.deliveries,3);assert.equal(a.stats.ats.distance,6168);assert.equal(a.stats.ets2.distance,0);
+ assert.equal(a.stats.deliveries,3);assert.equal(a.stats.ats.distance,6168);assert.equal(a.stats.ets2,undefined);
  assert.equal(a.training.progress,100);assert.equal(a.handbook.state,"Acknowledged");
  assert.equal(a.fleet.length,1);assert.equal(a.awards.count,1);assert.equal(a.referrals.qualified,1);
  assert.equal(JSON.stringify(a).includes("private"),false);assert.equal(JSON.stringify(a).includes("secret"),false);
@@ -61,7 +61,7 @@ test("missing and unverified data is not reported as zero",async()=>{
  const f=fixture();let d=await f.call("b","performanceDetail");
  assert.equal(d.stats.state,"unverified");assert.equal(d.training.progress,null);assert.equal(d.handbook.state,"Required");
  f.failPaths.add("driverAwards");d=await f.call("a","performanceDetail");assert.equal(d.awards,null);assert.equal(d.stats.deliveries,3);
- assert.equal(projectStats({linkStatus:"verified",year:"2026",month:"12",ats:{jobs:3}}).deliveries,null);
+ assert.equal(projectStats({linkStatus:"verified",year:"2026",month:"12",ats:{jobs:3}}).deliveries,3);
 });
 test("fast-track clearance does not invent training completion",()=>{
  const p=projectTraining({orientationStatus:"approved",orientationApprovedAt:stamp,employeeId:"URF-0001",orientationFastTrack:{completedDays:3}},[]);

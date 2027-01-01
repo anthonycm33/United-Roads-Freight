@@ -33,11 +33,12 @@ function publicName(data) {
 function projectMember(data, backupName = "") {
   const key = data.role;
   if (!Object.hasOwn(ROLES, key)) return null;
+  if (/\bets2?\b|euro truck simulator/i.test(String(data.title||"")+" "+String(data.department||"")) && !/\bats\b|american truck simulator/i.test(String(data.title||""))) return null;
   const [defaultTitle, defaultDescription, order] = ROLES[key];
   const name = publicName(data) || backupName;
   if (!name) return null;
   const department = DEPARTMENTS.has(data.department) ? data.department : "";
-  const title = publicText(data.title, 100) ||
+  const title = publicText(data.title, 100) && !/\bets2?\b|euro truck simulator/i.test(data.title) ? publicText(data.title, 100) :
     (key === "department_manager" && department ? department + " Manager" : defaultTitle);
   const description = (key === "department_manager" && department)
     ? department + " Department" : defaultDescription;

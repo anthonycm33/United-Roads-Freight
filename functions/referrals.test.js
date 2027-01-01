@@ -59,8 +59,9 @@ test("referral prepared only from the registered ID and never self attribution",
 test("application approval workflow unchanged; referral creation atomic with application",async()=>{
  const {deps,data}=fake({withReferral:false,withRecruit:false,withApplication:false});
  const fields="name discord atsExperience etsExperience game previousVtc previousVtcNames drivingExperience drivingPlatform scheduledConvoys convoyRules singlePlayerInterest realisticDriving availableDays availableTimes companyEvents mileagePolicy reasonForJoining professionalism conflictHandling handbookAgreement respectAgreement heardAboutUs additionalInfo".split(" ");
- const payload=Object.fromEntries(fields.map(f=>[f,"Yes"]));
+ const payload={...Object.fromEntries(fields.map(f=>[f,"Yes"])),game:"American Truck Simulator"};
  const req={auth:{uid:"applicant",token:{email:"a@example.test"}},data:{operation:"referralApplication",application:{...payload,age:25,referralCode:"URF-0001"}}};
+ await assert.rejects(handleApplication({...req,data:{...req.data,application:{...req.data.application,game:"ETS2"}}},deps),{code:"invalid-argument"});
  assert.deepEqual(await handleApplication(req,deps),{status:"pending",existing:false});
  assert.equal(data.get("applications/applicant").referralCode,"URF-0001");assert.equal(data.get("driverReferrals/applicant").status,"Pending");
  assert.equal((await handleApplication(req,deps)).existing,true);

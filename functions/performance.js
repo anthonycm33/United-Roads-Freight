@@ -14,8 +14,8 @@ const projectStats=d=>{
  const year=Number(d.year),month=Number(d.month);
  const period=Number.isInteger(year)&&year>=2000&&year<=2100&&Number.isInteger(month)&&month>=1&&month<=12?year+"-"+String(month).padStart(2,"0"):null;
  const project=g=>({distance:num(g?.drivenDistance),deliveries:num(g?.jobs),revenue:num(g?.revenue)});
- const ats=project(d.ats),ets2=project(d.ets2);
- return {state:"verified",period,updatedAt:date(d.updatedAt),ats,ets2,deliveries:ats.deliveries!==null&&ets2.deliveries!==null?ats.deliveries+ets2.deliveries:null};
+ const ats=project(d.ats);
+ return {state:"verified",period,updatedAt:date(d.updatedAt),ats,deliveries:ats.deliveries};
 };
 function projectTraining(d,records){
  const cleared=str(d.orientationStatus).toLowerCase()==="approved"&&!!d.orientationApprovedAt&&!!(d.driverId||d.employeeId);

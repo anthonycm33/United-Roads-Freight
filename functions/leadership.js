@@ -251,6 +251,9 @@ exports.manageLeadership = onCall({
     if (role === "trainer" && department !== "Training") {
       throw new HttpsError("invalid-argument", "Trainer access must be assigned to the Training department.");
     }
+    if (/\bets2?\b|euro truck simulator/i.test(title)) {
+      throw new HttpsError("invalid-argument", "New leadership assignments must be ATS-only.");
+    }
     if (title.length > 100) {
       throw new HttpsError("invalid-argument", "Position title is too long.");
     }

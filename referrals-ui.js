@@ -20,11 +20,11 @@ export function createReferralHub({auth,manageLeadership}){
  }
  function resources(code){
    const apply=link(code),join=discord;
-   const common="United Roads Freight (URF) is recruiting! Join a professional, realistic virtual trucking company in American Truck Simulator and Euro Truck Simulator 2. Drivers 18+, SCS Convoy and single-player, flexible activity, mandatory orientation and training. We are also looking for leadership as we grow.";
+   const common="United Roads Freight (URF) is recruiting! Join a professional, realistic virtual trucking company in American Truck Simulator. Drivers 18+, SCS Convoy and single-player, flexible activity, mandatory orientation and training. We are also looking for leadership as we grow.";
    const posts=[
       ["Facebook recruitment",common+"\n\nApply through our website: "+apply+"\nDiscord: "+join+"\n\nUnited in Strength. Driven by Reliability. Delivered with Excellence."],
       ["Discord recruitment","🚛 "+common+"\nApply: "+apply+"\nDiscord: "+join+"\nPlease post only where recruitment is permitted."],
-      ["Short social caption","Ready to hit the road with URF? ATS & ETS2 · 18+ · realistic trucking · SCS Convoy. Apply: "+apply+"\n#UnitedRoadsFreight #ATS #ETS2 #VirtualTrucking"]
+      ["Short social caption","Ready to hit the road with URF? ATS · 18+ · realistic trucking · SCS Convoy. Apply: "+apply+"\n#UnitedRoadsFreight #ATS #VirtualTrucking"]
    ];
    $("resources").replaceChildren();
    for(const [title,body] of posts){

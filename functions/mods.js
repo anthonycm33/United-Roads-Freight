@@ -2,7 +2,7 @@
 
 // All catalog access goes through manageLeadership; client Firestore access is denied.
 const MOD_OPERATIONS = new Set(["modsList", "modsSave", "modsArchive"]);
-const GAMES = ["ATS", "ETS2"];
+const GAMES = ["ATS"];
 const CATALOG = "officialMods";
 const HISTORY = "officialModHistory";
 function modScopes(leader = {}) {
@@ -11,7 +11,7 @@ function modScopes(leader = {}) {
   const title = String(leader.title || "").toLowerCase();
   const ats = /\bats\b|american truck simulator/.test(title);
   const ets = /\bets2?\b|euro truck simulator/.test(title);
-  return ats || ets ? GAMES.filter(g => g === "ATS" ? ats : ets) : [...GAMES];
+  return ets && !ats ? [] : [...GAMES];
 }
 function validateMod(data, HttpsError) {
   const fail = message => { throw new HttpsError("invalid-argument", message); };
@@ -61,8 +61,8 @@ async function handleModOperation(request, {db, FieldValue, HttpsError}) {
       db.collection(CATALOG).get(),
       db.collection(HISTORY).orderBy("createdAt", "desc").limit(100).get()
     ]);
-    return {scopes, mods: catalog.docs.map(catalogRow).filter(m => !m.archived || scopes.includes(m.game)),
-      history: history.docs.map(doc => {
+    return {scopes, mods: catalog.docs.map(catalogRow).filter(m => m.game === "ATS" && (!m.archived || scopes.includes(m.game))),
+      history: history.docs.filter(doc => doc.data().game === "ATS").map(doc => {
         const {name, game, version, previousVersion, action, note, actorName, createdAt} = doc.data();
         return {id:doc.id, name, game, version, previousVersion, action, note, actorName, createdAt:iso(createdAt)};
       })};
@@ -73,6 +73,7 @@ async function handleModOperation(request, {db, FieldValue, HttpsError}) {
   if (!create && (typeof input.id !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(input.id))) fail("invalid-argument", "Invalid mod ID.");
   const ref = create ? db.collection(CATALOG).doc() : db.collection(CATALOG).doc(input.id);
   const audit = db.collection(HISTORY).doc();
+  if (input.operation === "modsSave" && input.mod?.game !== "ATS") fail("permission-denied", "Only ATS mods may be managed.");
   const record = input.operation === "modsSave" ? validateMod(input.mod || {}, HttpsError) : null;
   await db.runTransaction(async tx => {
     const [currentLeader, snap] = await Promise.all([tx.get(leaderRef), tx.get(ref)]);

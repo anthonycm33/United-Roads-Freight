@@ -23,20 +23,12 @@ export function createStaffApplicationHub({auth,manageLeadership}){
   function populateConfig(result){
     settings=result.settings;cfg.hidden=!result.canConfigure;
     if(cfg.hidden)return;
-    for(const key of ["headFilled","headOpen","trainerOpen","recruiterOpen"])$("staff-"+key).checked=settings[key];
-    syncConfig();
+    for(const key of ["trainerOpen","recruiterOpen"])$("staff-"+key).checked=settings[key];
   }
-  function syncConfig(){
-    const filled=$("staff-headFilled").checked;
-    $("staff-headOpen").disabled=filled;$("staff-trainerOpen").disabled=!filled;$("staff-recruiterOpen").disabled=!filled;
-    if(filled)$("staff-headOpen").checked=false;
-    else{$("staff-trainerOpen").checked=false;$("staff-recruiterOpen").checked=false;}
-  }
-  $("staff-headFilled").addEventListener("change",()=>{if($("staff-headFilled").checked){$("staff-trainerOpen").checked=true;$("staff-recruiterOpen").checked=true;}else $("staff-headOpen").checked=true;syncConfig();});
   $("staff-config-save").addEventListener("click",async()=>{
     if(!settings||!uid)return;
     const g=generation,button=$("staff-config-save"),message=$("staff-config-message");button.disabled=true;message.textContent="Saving…";
-    try{const next={revision:settings.revision};for(const key of ["headFilled","headOpen","trainerOpen","recruiterOpen"])next[key]=$("staff-"+key).checked;
+    try{const next={revision:settings.revision};for(const key of ["trainerOpen","recruiterOpen"])next[key]=$("staff-"+key).checked;
       const result=await call("staffSaveSettings",{settings:next});if(!valid(g))return;populateConfig(result);message.textContent="Openings updated.";
     }catch(e){if(valid(g))message.textContent="Unable to save openings. Refresh before retrying.";}
     finally{button.disabled=false;}

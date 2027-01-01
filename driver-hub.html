@@ -299,8 +299,6 @@ body.authenticated .panel{width:100%;padding:26px}
 <label for="reg-age">Age (URF is 18+)</label><input id="reg-age" type="number" min="18" max="120" required>
 <h3>Trucking Experience</h3>
 <label for="reg-ats-time">How long have you been playing American Truck Simulator (ATS)?</label><input id="reg-ats-time" maxlength="100" required>
-<label for="reg-ets-time">How long have you been playing Euro Truck Simulator 2 (ETS2)?</label><input id="reg-ets-time" maxlength="100" required>
-<label for="reg-game">Which game do you primarily play?</label><select id="reg-game" required><option value="">Choose</option><option>American Truck Simulator</option><option>Euro Truck Simulator 2</option><option>Both</option></select>
 <label for="reg-vtc-history">Have you previously been part of another VTC?</label><select id="reg-vtc-history" required><option value="">Choose</option><option>Yes</option><option>No</option></select>
 <label for="reg-vtc-names">If yes, which VTCs have you been part of?</label><textarea id="reg-vtc-names" rows="2" maxlength="1000"></textarea>
 <label for="reg-experience">How would you describe your driving experience?</label><textarea id="reg-experience" rows="3" maxlength="1500" required></textarea>
@@ -423,22 +421,19 @@ body.authenticated .panel{width:100%;padding:26px}
       <div class="trucky-reminder-icon" aria-hidden="true">🔔</div>
       <div>
         <h3>Reminder: Connect Your Trucky Account</h3>
-        <p>Please make sure your Trucky profile is linked to <strong>United Roads Freight (VTC ID 21594)</strong>. This will help us match your personal ATS and ETS2 driving statistics to your Driver Hub profile.</p>
+        <p>Please make sure your Trucky profile is linked to <strong>United Roads Freight (VTC ID 21594)</strong>. This will help us match your personal ATS driving statistics to your Driver Hub profile.</p>
         
       </div>
     </article>
     <article class="trucky-stats-card" aria-live="polite">
       
       <h3>Individual Trucky Statistics</h3>
-      <p class="trucky-stats-subtitle" id="trucky-stats-period">ATS &amp; ETS2 · Monthly performance</p>
+      <p class="trucky-stats-subtitle" id="trucky-stats-period">ATS · Monthly performance</p>
       <p class="trucky-stats-message" id="trucky-stats-message">Loading your Trucky statistics…</p>
       <div class="trucky-stats-grid">
         <div class="trucky-stat"><small>ATS DISTANCE</small><strong id="trucky-ats-distance">—</strong></div>
         <div class="trucky-stat"><small>ATS DELIVERIES</small><strong id="trucky-ats-jobs">—</strong></div>
         <div class="trucky-stat"><small>ATS REVENUE</small><strong id="trucky-ats-revenue">—</strong></div>
-        <div class="trucky-stat"><small>ETS2 DISTANCE</small><strong id="trucky-ets2-distance">—</strong></div>
-        <div class="trucky-stat"><small>ETS2 DELIVERIES</small><strong id="trucky-ets2-jobs">—</strong></div>
-        <div class="trucky-stat"><small>ETS2 REVENUE</small><strong id="trucky-ets2-revenue">—</strong></div>
       </div>
       <div class="trucky-monthly-summary"><strong>MONTHLY DRIVING TOTALS</strong><span id="trucky-monthly-total">Loading monthly totals…</span><span id="trucky-last-updated">Last statistics update: —</span></div>
     </article>
@@ -667,7 +662,7 @@ body.authenticated .panel{width:100%;padding:26px}
         <input id="event-edit-id" type="hidden">
         <label for="event-title">Event name</label><input id="event-title" maxlength="120" required>
         <label for="event-type">Event type</label><select id="event-type" required><option value="Company Convoy">Company Convoy</option><option value="Community Event">Community Event</option><option value="Meeting">Company Meeting</option><option value="Training Event">Training Event</option><option value="Other">Other</option></select>
-        <label for="event-game">Game</label><select id="event-game" required><option>American Truck Simulator</option><option>Euro Truck Simulator 2</option><option>Both</option><option>Other</option></select>
+        <label for="event-game">Game</label><select id="event-game" required><option>American Truck Simulator</option></select>
         <label for="event-platform">Platform</label><select id="event-platform" required><option>SCS Convoy</option><option>Single-player</option><option>Both</option><option>Other</option></select>
         <label for="event-date">Date</label><input id="event-date" type="date" required>
         <label for="event-time">Start time</label><input id="event-time" type="time" required>
@@ -681,7 +676,7 @@ body.authenticated .panel{width:100%;padding:26px}
       </form>
     </div>
     <h3>Upcoming Events</h3><div id="upcoming-events" class="training-records"><div class="empty-state">Loading events…</div></div>
-    <h3 style="margin-top:22px">Past Events</h3><div id="past-events" class="training-records"><div class="empty-state">No past events yet.</div></div>
+    <h3 style="margin-top:22px">Past &amp; Archived Events</h3><div id="past-events" class="training-records"><div class="empty-state">No past events yet.</div></div>
   </section>
   <section id="view-requests" class="dash-section">
     <div class="eyebrow">Member services</div><h2>Requests</h2>
@@ -890,7 +885,7 @@ body.authenticated .panel{width:100%;padding:26px}
         <article class="download-metric"><small>Convoy tested</small><strong id="mod-tested-total">—</strong></article>
       </div>
       <div class="mod-toolbar">
-        <label>Game<select id="mod-game"><option value="ATS">American Truck Simulator</option><option value="ETS2">Euro Truck Simulator 2</option></select></label>
+        <label>Game<select id="mod-game"><option value="ATS">American Truck Simulator</option></select></label>
         <label>Requirement<select id="mod-requirement"><option value="">All mods</option><option>Required</option><option>Optional</option></select></label>
         <label>Search downloads<input id="mod-search" type="search" placeholder="Name, version or description"></label>
         <label>Convoy status<select id="mod-convoy-filter"><option value="">All statuses</option><option>Tested compatible</option><option>Not tested</option><option>Not compatible</option></select></label>
@@ -904,7 +899,7 @@ body.authenticated .panel{width:100%;padding:26px}
         <form id="mod-form">
           <div class="mod-form-grid">
             <label>Mod name<input name="name" maxlength="120" required></label>
-            <label>Game<select name="game" required><option>ATS</option><option>ETS2</option></select></label>
+            <label>Game<select name="game" required><option>ATS</option></select></label>
             <label>Requirement<select name="requirement" required><option>Required</option><option>Optional</option></select></label>
             <label>Mod version<input name="version" maxlength="80" required></label>
             <label>Supported game version<input name="gameVersion" maxlength="100" required placeholder="Enter verified version or Unknown"></label>
@@ -931,13 +926,13 @@ body.authenticated .panel{width:100%;padding:26px}
        <div id="mod-list" class="mod-grid"></div>
       <details class="mod-card">
         <summary>General installation guide</summary>
-        <ol><li>Choose your game and download the approved version from the linked source.</li><li>For Workshop mods, subscribe on Steam. For authorized local .scs files, place them in Documents / American Truck Simulator / mod or Documents / Euro Truck Simulator 2 / mod, as applicable.</li><li>Open Mod Manager, activate the mods and match the priority order above (highest first).</li><li>Read individual mod instructions, confirm your game version and check Convoy compatibility before joining.</li></ol>
+        <ol><li>Download the approved version from the linked source.</li><li>For Workshop mods, subscribe on Steam. For authorized local .scs files, place them in Documents / American Truck Simulator / mod.</li><li>Open Mod Manager, activate the mods and match the priority order above (highest first).</li><li>Read individual mod instructions, confirm your game version and check Convoy compatibility before joining.</li></ol>
       </details>
       <h3>Update history</h3><p class="muted">Most recent catalog changes (up to 100 across both games).</p>
       <div id="mod-history" class="mod-grid"></div>
     </section>
     <section id="view-fleet" class="dash-section">
-      <h2>Fleet Management</h2>
+      <h2>ATS Fleet Management</h2>
       <p class="muted">Track the official ATS fleet and other registered equipment by model, unit number, operator and status. Official fleet totals include all catalog units; availability is shown separately.</p>
       <p id="fleet-access" class="muted"></p>
       <div class="fleet-grid" id="fleet-summary" aria-label="Fleet totals"></div>
@@ -989,7 +984,7 @@ body.authenticated .panel{width:100%;padding:26px}
             <div><label for="fleet-add-group">Fleet group</label><select id="fleet-add-group"><option>Company</option><option>Recruitment</option><option>Training</option><option>Other</option></select></div>
             <div><label for="fleet-add-status">Initial status</label><select id="fleet-add-status"><option>Available</option><option>Reserved</option><option>Maintenance</option><option>Testing</option></select></div>
           </div>
-          <label for="fleet-add-model">Model or equipment description</label><input id="fleet-add-model" maxlength="120" required>
+          <label for="fleet-add-model">ATS model or equipment description</label><input id="fleet-add-model" maxlength="120" required>
           <label for="fleet-add-notes">Notes</label><textarea id="fleet-add-notes" maxlength="500" rows="3"></textarea>
           <div class="fleet-actions"><button id="fleet-add-save" type="submit">Add equipment</button><button id="fleet-add-cancel" class="secondary" type="button">Cancel</button></div>
         </form>
@@ -1030,9 +1025,7 @@ body.authenticated .panel{width:100%;padding:26px}
   <p class="muted">Review staff candidates. Approval is a hiring decision only; assign accounts and roles separately through authorized administration.</p>
   <div id="staff-config" class="panel" hidden>
     <h3>Configure public openings (executive only)</h3>
-    <p class="muted">Confirm the Head of ETS Operations has actually been appointed before opening entry-level Trainer and Recruiter roles.</p>
-    <label><input type="checkbox" id="staff-headFilled" style="width:auto"> Head of ETS Operations position filled</label>
-    <label><input type="checkbox" id="staff-headOpen" style="width:auto"> Head of ETS Operations accepting applications</label>
+    <p class="muted">Open or pause ATS Trainer and Recruiter recruitment independently.</p>
     <label><input type="checkbox" id="staff-trainerOpen" style="width:auto"> Trainer accepting applications</label>
     <label><input type="checkbox" id="staff-recruiterOpen" style="width:auto"> Recruiter accepting applications</label>
     <button type="button" id="staff-config-save">SAVE OPENINGS</button><p id="staff-config-message" role="status" class="muted"></p>
@@ -1265,15 +1258,15 @@ body.authenticated .panel{width:100%;padding:26px}
 </main>
 <footer class="foot">United Roads Freight · United in Strength. Driven by Reliability. Delivered with Excellence.</footer>
 <script type="module">
-import { createPerformanceHub } from "./performance-ui.js?v=1";
+import { createPerformanceHub } from "./performance-ui.js?v=2";
 import { createTestimonialsHub } from "./testimonials-ui.js?v=1";
-import { createReferralHub } from "./referrals-ui.js?v=1";
+import { createReferralHub } from "./referrals-ui.js?v=2";
 import { createFleetHub } from "./fleet-ui.js?v=4";
 import { createAwardsHub } from "./awards-ui.js?v=2";
 import { createModHub } from "./mod-ui.js?v=6";
 import { createConvoyHub } from "./convoy-ui.js?v=2";
 import { createNotificationHub } from "./notification-ui.js?v=1";
-import { createStaffApplicationHub } from "./staff-application-ui.js?v=1";
+import { createStaffApplicationHub } from "./staff-application-ui.js?v=2";
 import { createExecutiveHub } from "./executive-ui.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
@@ -1398,12 +1391,12 @@ document.getElementById("register-form").addEventListener("submit",async event=>
       await signInWithEmailAndPassword(auth,address,pwd);
     }
     const referralCode=document.getElementById("reg-referral").value.trim().toUpperCase();
-    const applicationCall=referralCode?manageLeadership:driverApplication;
-    const result=await applicationCall({operation:referralCode?"referralApplication":"submit",application:{
+    const applicationCall=manageLeadership;
+    const result=await applicationCall({operation:"referralApplication",application:{
       name,referralCode,discord:document.getElementById("reg-discord").value.trim(),
    age:Number(document.getElementById("reg-age").value),
-   atsExperience:document.getElementById("reg-ats-time").value.trim(),etsExperience:document.getElementById("reg-ets-time").value.trim(),
-   game:document.getElementById("reg-game").value,previousVtc:document.getElementById("reg-vtc-history").value,
+   atsExperience:document.getElementById("reg-ats-time").value.trim(),etsExperience:"Not applicable",
+   game:"American Truck Simulator",previousVtc:document.getElementById("reg-vtc-history").value,
    previousVtcNames:document.getElementById("reg-vtc-names").value.trim(),drivingExperience:document.getElementById("reg-experience").value.trim(),
    drivingPlatform:document.getElementById("reg-platform").value,scheduledConvoys:document.getElementById("reg-convoy").value,
    convoyRules:document.getElementById("reg-instructions").value,singlePlayerInterest:document.getElementById("reg-singleplayer").value,
@@ -2810,7 +2803,7 @@ async function loadDriverManagement() {
           options.forEach(optionValue => {
             const option = document.createElement("option");
             option.value = optionValue;
-            option.textContent = optionValue || "Not assigned";
+            option.textContent = field==="department" && optionValue && !choices.includes(optionValue) ? optionValue+" (legacy; existing assignment only)" : optionValue || "Not assigned";
             select.appendChild(option);
           });
           select.value = current;
@@ -3064,7 +3057,7 @@ async function loadApplications() {
       statusLine.textContent="Status: "+applicationStatus.charAt(0).toUpperCase()+applicationStatus.slice(1);
       card.appendChild(statusLine);
       const details=document.createElement("div");details.className="profile-grid";
-      const fields=[["Email",data.email],["Discord",data.discord],["Age",data.age],["ATS experience",data.atsExperience],["ETS2 experience",data.etsExperience],["Preferred game",data.game],["Previous VTC",data.previousVtc],["Previous VTC names",data.previousVtcNames],["Driving experience",data.drivingExperience],["Driving platform",data.drivingPlatform],["Scheduled convoys",data.scheduledConvoys],["Convoy instructions",data.convoyRules],["Single-player interest",data.singlePlayerInterest],["Realistic driving",data.realisticDriving],["Available days",data.availableDays],["Available times",data.availableTimes],["Company events",data.companyEvents],["Mileage policy",data.mileagePolicy],["Reason for joining",data.reasonForJoining],["Professionalism",data.professionalism],["Handling disagreements",data.conflictHandling],["Driver Handbook agreement",data.handbookAgreement],["Respectful conduct",data.respectAgreement],["Heard about URF",data.heardAboutUs],["Referral code",data.referralCode],["Additional information",data.additionalInfo]];
+      const fields=[["Email",data.email],["Discord",data.discord],["Age",data.age],["ATS experience",data.atsExperience],...(data.etsExperience&&data.etsExperience!=="Not applicable"?[["Previous game experience (legacy)",data.etsExperience]]:[]),["Preferred game",data.game],["Previous VTC",data.previousVtc],["Previous VTC names",data.previousVtcNames],["Driving experience",data.drivingExperience],["Driving platform",data.drivingPlatform],["Scheduled convoys",data.scheduledConvoys],["Convoy instructions",data.convoyRules],["Single-player interest",data.singlePlayerInterest],["Realistic driving",data.realisticDriving],["Available days",data.availableDays],["Available times",data.availableTimes],["Company events",data.companyEvents],["Mileage policy",data.mileagePolicy],["Reason for joining",data.reasonForJoining],["Professionalism",data.professionalism],["Handling disagreements",data.conflictHandling],["Driver Handbook agreement",data.handbookAgreement],["Respectful conduct",data.respectAgreement],["Heard about URF",data.heardAboutUs],["Referral code",data.referralCode],["Additional information",data.additionalInfo]];
       fields.forEach(([label,value])=>{const item=document.createElement("div");item.className="profile-field";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=safeText(value);item.append(small,strong);details.appendChild(item);});
       card.appendChild(details);
       if(historical){
@@ -4115,7 +4108,7 @@ function eventCard(id,data,editable){
     const edit=document.createElement("button");edit.type="button";edit.className="secondary";edit.textContent="EDIT EVENT";
     edit.addEventListener("click",()=>{
       document.getElementById("event-edit-id").value=id;
-      for(const [field,key] of [["title","title"],["type","type"],["game","game"],["platform","platform"],["date","date"],["time","time"],["timezone","timezone"],["location","location"],["route","route"],["description","description"],["status","status"]])document.getElementById("event-"+field).value=data[key]||"";
+      for(const [field,key] of [["title","title"],["type","type"],["game","game"],["platform","platform"],["date","date"],["time","time"],["timezone","timezone"],["location","location"],["route","route"],["description","description"],["status","status"]])document.getElementById("event-"+field).value=field==="game"?"American Truck Simulator":data[key]||"";
       document.getElementById("event-form-heading").textContent="Edit Company Event";
       document.getElementById("event-save").textContent="SAVE EVENT CHANGES";
       document.getElementById("event-cancel-edit").style.display="inline-block";
@@ -4133,15 +4126,16 @@ async function loadCompanyEvents(){
     const snap=await getDocs(collection(db,"companyEvents"));
     const records=snap.docs.map(d=>({id:d.id,data:d.data()})).sort((a,b)=>(a.data.date||"").localeCompare(b.data.date||"")||(a.data.time||"").localeCompare(b.data.time||""));
     const today=new Date().toISOString().slice(0,10);
-    const future=records.filter(x=>(x.data.date||"")>=today);
-    const previous=records.filter(x=>(x.data.date||"")<today);
+    const isAts=x=>!x.data.game||["ATS","American Truck Simulator"].includes(x.data.game);
+    const future=records.filter(x=>isAts(x)&&(x.data.date||"")>=today);
+    const previous=records.filter(x=>!isAts(x)||(x.data.date||"")<today);
     if(!future.length)upcoming.innerHTML='<div class="empty-state">No upcoming events are scheduled. Check back soon.</div>';
     if(!previous.length)past.innerHTML='<div class="empty-state">No past events yet.</div>';
     const nextEvent=future.find(x=>x.data.status!=="Cancelled");
     showValue("overview-next-event",nextEvent?.data?.title||"No upcoming event scheduled","No upcoming event scheduled");
     showValue("overview-next-event-meta",nextEvent?[((nextEvent.data.date||"Date to be announced")+" · "+(nextEvent.data.time||"Time to be announced")+" · "+(nextEvent.data.game||"Company event"))]:"Check the events page for new announcements","");
     future.forEach(x=>upcoming.appendChild(eventCard(x.id,x.data,canManageCompanyEvents)));
-    previous.reverse().forEach(x=>past.appendChild(eventCard(x.id,x.data,canManageCompanyEvents)));
+    previous.reverse().forEach(x=>past.appendChild(eventCard(x.id,x.data,canManageCompanyEvents&&isAts(x))));
   }catch(error){console.error("Event load error:",error);upcoming.innerHTML='<div class="empty-state">Events could not be loaded. Firestore permissions need to be configured for companyEvents.</div>';showValue("overview-next-event","Events are currently unavailable","Events are currently unavailable");showValue("overview-next-event-meta","","");}
 }
 document.getElementById("event-form").addEventListener("submit",async event=>{
@@ -4199,20 +4193,17 @@ async function loadMyTruckyStats(uid) {
       message.textContent = stats.message || "Your Trucky account is awaiting verification. Please confirm you have joined the URF VTC in Trucky.";
       return;
     }
-    const ats=stats.ats||{}, ets2=stats.ets2||{};
+    const ats=stats.ats||{};
     const number = value => Number(value||0).toLocaleString(undefined,{maximumFractionDigits:1});
     const money = (value,currency) => new Intl.NumberFormat(undefined,{style:"currency",currency,maximumFractionDigits:0}).format(Number(value||0));
-    const atsDistance=Number(ats.drivenDistance||0), ets2Distance=Number(ets2.drivenDistance||0);
-    const atsJobs=Number(ats.jobs||0), ets2Jobs=Number(ets2.jobs||0);
+    const atsDistance=Number(ats.drivenDistance||0);
+    const atsJobs=Number(ats.jobs||0);
     set("trucky-ats-distance",number(atsDistance)+" mi");
     set("trucky-ats-jobs",number(atsJobs));
     set("trucky-ats-revenue",money(ats.revenue,"USD"));
-    set("trucky-ets2-distance",number(ets2Distance)+" km");
-    set("trucky-ets2-jobs",number(ets2Jobs));
-    set("trucky-ets2-revenue",money(ets2.revenue,"EUR"));
     const period=stats.month&&stats.year?new Date(Number(stats.year),Number(stats.month)-1,1).toLocaleDateString(undefined,{month:"long",year:"numeric"}):"Monthly";
-    set("trucky-stats-period","ATS & ETS2 · "+period);
-    set("trucky-monthly-total","ATS: "+number(atsDistance)+" mi / "+number(atsJobs)+" deliveries · ETS2: "+number(ets2Distance)+" km / "+number(ets2Jobs)+" deliveries · Combined: "+number(atsJobs+ets2Jobs)+" deliveries");
+    set("trucky-stats-period","ATS · "+period);
+    set("trucky-monthly-total","ATS: "+number(atsDistance)+" mi / "+number(atsJobs)+" deliveries");
     const updated=stats.updatedAt?.toDate?.()||(stats.updatedAt?.seconds?new Date(stats.updatedAt.seconds*1000):(stats.updatedAt?new Date(stats.updatedAt):null));
     set("trucky-last-updated","Last statistics update: "+(updated&&!Number.isNaN(updated.getTime())?updated.toLocaleString():"Not available"));
     message.textContent="Your individual Trucky statistics are verified and up to date with the latest company sync.";
