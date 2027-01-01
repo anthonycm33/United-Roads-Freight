@@ -1,0 +1,418 @@
+{
+  "version": 2,
+  "roles": {
+    "trainer": [
+      {
+        "title": "Applicant Information",
+        "questions": [
+          {
+            "id": "name",
+            "label": "What is your full name?",
+            "type": "text",
+            "maxLength": 100,
+            "autocomplete": "name"
+          },
+          {
+            "id": "discord",
+            "label": "What is your Discord username?",
+            "type": "text",
+            "maxLength": 100
+          },
+          {
+            "id": "email",
+            "label": "What is your email address?",
+            "type": "email",
+            "maxLength": 254,
+            "autocomplete": "email"
+          },
+          {
+            "id": "age",
+            "label": "What is your age?",
+            "type": "number",
+            "min": 18,
+            "max": 120
+          },
+          {
+            "id": "timeZone",
+            "label": "What time zone are you in?",
+            "type": "text",
+            "maxLength": 100
+          },
+          {
+            "id": "urfMember",
+            "label": "Are you currently a URF member?",
+            "type": "choice",
+            "options": [
+              "Yes",
+              "No"
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Experience and Qualifications",
+        "questions": [
+          {
+            "id": "atsExperience",
+            "label": "How long have you been playing ATS?",
+            "type": "choice",
+            "options": [
+              "Less than 1 month",
+              "1–6 months",
+              "6–12 months",
+              "1–2 years",
+              "More than 2 years"
+            ]
+          },
+          {
+            "id": "previousRole",
+            "label": "Have you previously held a training or leadership position within a VTC?",
+            "type": "choice",
+            "options": [
+              "Yes",
+              "No"
+            ]
+          },
+          {
+            "id": "previousResponsibilities",
+            "label": "If yes, please describe your previous responsibilities.",
+            "type": "textarea",
+            "when": {
+              "id": "previousRole",
+              "value": "Yes"
+            }
+          },
+          {
+            "id": "realWorld",
+            "label": "Do you have any real-world trucking experience? (Optional)",
+            "type": "textarea",
+            "optional": true
+          },
+          {
+            "id": "motivation",
+            "label": "Why do you want to become a Trainer at URF?",
+            "type": "textarea"
+          },
+          {
+            "id": "qualities",
+            "label": "What qualities make you a good trainer?",
+            "type": "textarea"
+          }
+        ]
+      },
+      {
+        "title": "Training Responsibilities",
+        "questions": [
+          {
+            "id": "orientation",
+            "label": "Are you willing to conduct new-driver orientation?",
+            "type": "choice",
+            "options": [
+              "Yes",
+              "No"
+            ]
+          },
+          {
+            "id": "roadTests",
+            "label": "Are you willing to conduct company road tests?",
+            "type": "choice",
+            "options": [
+              "Yes",
+              "No"
+            ]
+          },
+          {
+            "id": "backing",
+            "label": "How would you assist a driver who struggles with backing a trailer?",
+            "type": "textarea"
+          },
+          {
+            "id": "failedRoadTest",
+            "label": "How would you handle a driver who fails their road test?",
+            "type": "textarea"
+          },
+          {
+            "id": "unsafeDriving",
+            "label": "How would you correct unsafe driving behavior during training?",
+            "type": "textarea"
+          },
+          {
+            "id": "trainingRecords",
+            "label": "Are you willing to maintain accurate training records through the Driver Hub?",
+            "type": "choice",
+            "options": [
+              "Yes",
+              "No"
+            ]
+          },
+          {
+            "id": "trainingPolicy",
+            "label": "Do you understand URF's mandatory one-week training program and minimum road test passing score of 80/100?",
+            "type": "choice",
+            "options": [
+              "Yes",
+              "No"
+            ]
+          },
+          {
+            "id": "fairTreatment",
+            "label": "Are you willing to follow the established training procedures without giving preferential treatment?",
+            "type": "choice",
+            "options": [
+              "Yes",
+              "No"
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Availability and Commitment",
+        "questions": [
+          {
+            "id": "availableDays",
+            "label": "How many days per week can you dedicate to training drivers?",
+            "type": "choice",
+            "options": [
+              "0–1 days",
+              "2–3 days",
+              "4–5 days",
+              "6–7 days",
+              "Varies"
+            ]
+          },
+          {
+            "id": "meetings",
+            "label": "Are you willing to attend Training Department meetings?",
+            "type": "choice",
+            "options": [
+              "Yes",
+              "No"
+            ]
+          },
+          {
+            "id": "goals",
+            "label": "What are your goals within the URF Training Department?",
+            "type": "textarea"
+          }
+        ]
+      }
+    ],
+    "recruiter": [
+      {
+        "title": "Applicant Information",
+        "questions": [
+          {
+            "id": "name",
+            "label": "What is your full name?",
+            "type": "text",
+            "maxLength": 100,
+            "autocomplete": "name"
+          },
+          {
+            "id": "discord",
+            "label": "What is your Discord username?",
+            "type": "text",
+            "maxLength": 100
+          },
+          {
+            "id": "email",
+            "label": "What is your email address?",
+            "type": "email",
+            "maxLength": 254,
+            "autocomplete": "email"
+          },
+          {
+            "id": "age",
+            "label": "What is your age?",
+            "type": "number",
+            "min": 18,
+            "max": 120
+          },
+          {
+            "id": "timeZone",
+            "label": "What time zone are you in?",
+            "type": "text",
+            "maxLength": 100
+          },
+          {
+            "id": "urfMember",
+            "label": "Are you currently a URF member?",
+            "type": "choice",
+            "options": [
+              "Yes",
+              "No"
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Experience and Qualifications",
+        "questions": [
+          {
+            "id": "atsExperience",
+            "label": "How long have you been playing ATS?",
+            "type": "choice",
+            "options": [
+              "Less than 1 month",
+              "1–6 months",
+              "6–12 months",
+              "1–2 years",
+              "More than 2 years"
+            ]
+          },
+          {
+            "id": "previousRole",
+            "label": "Have you previously held a recruitment or leadership position within a VTC?",
+            "type": "choice",
+            "options": [
+              "Yes",
+              "No"
+            ]
+          },
+          {
+            "id": "previousResponsibilities",
+            "label": "If yes, please describe your previous responsibilities.",
+            "type": "textarea",
+            "when": {
+              "id": "previousRole",
+              "value": "Yes"
+            }
+          },
+          {
+            "id": "motivation",
+            "label": "Why do you want to become a Recruiter at URF?",
+            "type": "textarea"
+          },
+          {
+            "id": "qualities",
+            "label": "What qualities make you a good recruiter?",
+            "type": "textarea"
+          }
+        ]
+      },
+      {
+        "title": "Recruitment Responsibilities",
+        "questions": [
+          {
+            "id": "attraction",
+            "label": "How would you attract new drivers to United Roads Freight?",
+            "type": "textarea"
+          },
+          {
+            "id": "platforms",
+            "label": "What platforms would you use to recruit new members?",
+            "type": "textarea"
+          },
+          {
+            "id": "interviews",
+            "label": "Are you comfortable conducting applicant interviews?",
+            "type": "choice",
+            "options": [
+              "Yes",
+              "No"
+            ]
+          },
+          {
+            "id": "fit",
+            "label": "How would you determine whether an applicant is a good fit for URF?",
+            "type": "textarea"
+          },
+          {
+            "id": "fleetModel",
+            "label": "How would you explain URF's fleet-based operating model to a prospective driver?",
+            "type": "textarea"
+          },
+          {
+            "id": "ineligibleApplicant",
+            "label": "How would you respond to an applicant who does not meet company requirements?",
+            "type": "textarea"
+          },
+          {
+            "id": "hiringProcedures",
+            "label": "Are you willing to follow URF's official recruitment and hiring procedures?",
+            "type": "choice",
+            "options": [
+              "Yes",
+              "No"
+            ]
+          },
+          {
+            "id": "recruitmentRecords",
+            "label": "Are you willing to maintain accurate recruitment records through the Driver Hub?",
+            "type": "choice",
+            "options": [
+              "Yes",
+              "No"
+            ]
+          },
+          {
+            "id": "coordination",
+            "label": "Are you willing to coordinate with Human Resources and the Training Department?",
+            "type": "choice",
+            "options": [
+              "Yes",
+              "No"
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Availability and Commitment",
+        "questions": [
+          {
+            "id": "availableDays",
+            "label": "How many days per week can you dedicate to recruitment?",
+            "type": "choice",
+            "options": [
+              "0–1 days",
+              "2–3 days",
+              "4–5 days",
+              "6–7 days",
+              "Varies"
+            ]
+          },
+          {
+            "id": "meetings",
+            "label": "Are you willing to attend Recruitment Department meetings?",
+            "type": "choice",
+            "options": [
+              "Yes",
+              "No"
+            ]
+          },
+          {
+            "id": "goals",
+            "label": "What are your goals within the URF Recruitment Department?",
+            "type": "textarea"
+          }
+        ]
+      }
+    ]
+  },
+  "acknowledgments": [
+    {
+      "id": "adult",
+      "label": "I confirm that I am at least 18 years old."
+    },
+    {
+      "id": "accurate",
+      "label": "I confirm that my application answers are accurate."
+    },
+    {
+      "id": "atsOnly",
+      "label": "I understand that URF operates exclusively on ATS."
+    },
+    {
+      "id": "handbook",
+      "label": "I agree to follow the company handbook and chain of command."
+    },
+    {
+      "id": "confidentiality",
+      "label": "I agree to maintain confidentiality concerning internal company and applicant information."
+    },
+    {
+      "id": "noGuarantee",
+      "label": "I understand that submitting an application does not guarantee a staff position."
+    }
+  ]
+}

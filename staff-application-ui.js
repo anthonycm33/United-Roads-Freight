@@ -38,8 +38,20 @@ export function createStaffApplicationHub({auth,manageLeadership}){
     const wrap=el("article",null,"request-card");wrap.style.cssText="border:1px solid #40516a;border-radius:9px;padding:16px;margin:12px 0";
     const title=el("h3",a.name+" — "+a.positionTitle);wrap.append(title,el("p",statuses[a.status]+" · "+a.division+" · "+(a.createdAt?new Date(a.createdAt).toLocaleString():"Date unavailable"),"muted"));
     const details=el("details"),summary=el("summary","Contact & application answers");details.append(summary);
-    for(const [k,v] of [["Email",a.email],["Discord",a.discord],["Availability",a.availability],["Experience",a.experience],["Motivation",a.motivation],["Qualifications",a.qualifications],["Goals",a.goals]]){
-      const p=el("p");p.style.whiteSpace="pre-wrap";p.append(el("strong",k+": "),document.createTextNode(v||""));details.append(p);}
+    function answer(label,value,parent=details){
+      const p=el("p");p.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere";p.append(el("strong",label+": "),document.createTextNode(value==null||value===""?"Not entered":String(value)));parent.append(p);
+    }
+    if(a.applicationVersion===2&&Array.isArray(a.sections)){
+      for(const section of a.sections){
+        details.append(el("h4",section.title));
+        for(const item of section.answers||[])answer(item.question,item.answer);
+      }
+      details.append(el("h4","Required acknowledgments"));
+      for(const item of a.acknowledgments||[])answer(item.statement,item.confirmed===true?"Confirmed":"Not confirmed");
+      answer("Privacy consent",a.consent===true?"Confirmed":"Not confirmed");
+    }else{
+      for(const [k,v] of [["Email",a.email],["Discord",a.discord],["Availability",a.availability],["Experience",a.experience],["Motivation",a.motivation],["Qualifications",a.qualifications],["Goals",a.goals]])answer(k,v);
+    }
     wrap.append(details);
     const review=el("details");review.append(el("summary","Review & interview notes"));const status=field(review,"Status","select");
     status.replaceChildren(...Object.entries(statuses).map(([v,k])=>new Option(k,v)));status.value=a.status;
