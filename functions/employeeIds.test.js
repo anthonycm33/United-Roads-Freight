@@ -51,7 +51,7 @@ test("server audits with HR access, migrates only as executive, issues IDs only 
  await denied("hr","employeeIdClearOrientation",{recordId:"t",driverUid:"trainee"},"failed-precondition");
  data.set("trainingRecords/t",{driverUid:"trainee",status:"passed",dayChecks:Array(7).fill(true),roadTest:{result:"PASSED",total:80,approvalStatus:"APPROVED"}});
  const done=await call("hr","employeeIdClearOrientation",{recordId:"t",driverUid:"trainee"});
- assert.equal(done.assignedId,"URF-0009");assert.equal(data.get("drivers/trainee").orientationStatus,"approved");assert(!data.has("trainingRecords/t"));
+ assert.equal(done.assignedId,"URF-0009");assert.equal(data.get("drivers/trainee").orientationStatus,"approved");assert(!data.has("trainingRecords/t"));assert.equal(data.get("trainingGraduations/trainee").fastTrack,false);
  data.delete("drivers/trainee");
  const audit2=await call("admin","employeeIdAudit");assert(audit2.reserved.includes("URF-0009"));assert.equal(audit2.next,"URF-0010");
  data.set("drivers/fast",{authUid:"fast",name:"Fast"});data.set("trainingRecords/f",{driverUid:"fast",status:"not_started"});
@@ -59,5 +59,5 @@ test("server audits with HR access, migrates only as executive, issues IDs only 
  await denied("admin","employeeIdClearOrientation",{recordId:"f",driverUid:"fast",fastTrack:true,reason:"Test",expectedWaivers:[]},"aborted");
  const waivers=["Training status: Passed","Seven training days completed","Road test: Passed (80/100 or higher)","Supervisor approval: Approved"];
  const fast=await call("admin","employeeIdClearOrientation",{recordId:"f",driverUid:"fast",fastTrack:true,reason:"Test",expectedWaivers:waivers});
- assert.equal(fast.assignedId,"URF-0010");assert.equal(data.get("drivers/fast").orientationFastTrack.reason,"Test");
+ assert.equal(fast.assignedId,"URF-0010");assert.equal(data.get("drivers/fast").orientationFastTrack.reason,"Test");assert.equal(data.get("trainingGraduations/fast").fastTrack,true);
 });
