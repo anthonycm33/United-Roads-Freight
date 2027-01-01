@@ -42,7 +42,7 @@ jobs:
         run: npm install
 
       - name: Test fleet management and applications
-        run: node --test functions/fleet.test.js functions/staffApplications.test.js functions/referrals.test.js functions/driverApplicationV2.test.js functions/recruitment.test.js functions/trainingManagement.test.js functions/employeeIds.test.js
+        run: node --test functions/fleet.test.js functions/staffApplications.test.js functions/referrals.test.js functions/driverApplicationV2.test.js functions/recruitment.test.js functions/trainingManagement.test.js functions/employeeIds.test.js functions/navigation.test.js
 
       # The deployment account only manages the leadership callable; the HR
       # notification function and its Secret Manager binding are not needed.

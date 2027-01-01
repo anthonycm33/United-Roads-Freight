@@ -35,7 +35,10 @@ body.authenticated .intro{display:none}
 body.authenticated .panel{width:100%;padding:26px}
 .dashboard-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap}
 .dashboard-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin:20px 0;position:relative;z-index:5}
-.dashboard-nav [hidden]{display:none!important}
+.dashboard-nav [hidden],.dashboard-nav .hub-consolidated,.hub-subnav [hidden]{display:none!important}
+.hub-subnav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px}
+.hub-subnav button{width:auto;min-height:40px;margin:0;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:450px){.hub-subnav button{width:100%}}
 .dashboard-nav-group{position:relative;min-width:0}
 .dashboard-nav .dashboard-nav-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;padding:12px 14px;text-align:left;background:#0b1a2b;border:1px solid #34516f;border-radius:8px;font-size:14px;color:var(--white)}
 .dashboard-nav-trigger>span:first-child{min-width:0;overflow-wrap:anywhere}
@@ -369,14 +372,13 @@ body.authenticated .panel{width:100%;padding:26px}
       <button class="dashboard-nav-trigger active" type="button" aria-expanded="false" aria-controls="hub-menu-driver"><span>Driver Center</span></button>
       <div id="hub-menu-driver" class="dashboard-nav-panel" hidden>
         <button type="button" class="active" aria-current="page" data-view="overview">Overview</button>
-        <button type="button" data-view="profile">My Profile</button>
-        <button type="button" data-view="personnel" id="personnel-self-nav" hidden>My Personnel File</button>
-        <button type="button" data-view="my-awards">My Awards</button>
-        <button type="button" data-view="referrals" id="referral-nav" hidden>Driver Referrals</button>
+        <button type="button" data-view="profile" id="profile-nav">My Profile</button>
+        <button type="button" data-view="personnel" id="personnel-self-nav" data-compact-parent="profile-nav" hidden>My Personnel File</button>
+        <button type="button" data-view="my-awards" id="my-awards-nav" data-compact-parent="profile-nav">My Awards</button>
+        <button type="button" data-view="referrals" id="referral-nav" data-compact-parent="profile-nav" hidden>Driver Referrals</button>
         <button type="button" data-view="performance" id="performance-nav" hidden>My Performance</button>
-        <button type="button" data-view="testimonials" id="testimonial-nav" hidden>Driver Reviews</button>
-        <button type="button" id="handbook-nav" data-view="handbook" hidden>Company Handbook</button>
-        <button type="button" data-view="requests">Requests</button>
+        <button type="button" data-view="testimonials" id="testimonial-nav" data-compact-parent="profile-nav" hidden>Driver Reviews</button>
+        <button type="button" data-view="requests">My Requests</button>
       </div>
     </div>
     <div class="dashboard-nav-group" data-category="training">
@@ -389,31 +391,37 @@ body.authenticated .panel{width:100%;padding:26px}
     <div class="dashboard-nav-group" data-category="operations">
       <button class="dashboard-nav-trigger" type="button" aria-expanded="false" aria-controls="hub-menu-operations"><span>Operations</span></button>
       <div id="hub-menu-operations" class="dashboard-nav-panel" hidden>
-        <button type="button" data-view="convoys">Convoys & Events</button>
         <button type="button" data-view="fleet" id="fleet-nav" style="display:none">Fleet Management</button>
-        <button type="button" data-view="mods" id="mod-nav" hidden>Company Download Center</button>
+        <button type="button" data-view="convoys">Convoys & Events</button>
+        <button type="button" data-view="mods" id="mod-nav" hidden>Company Downloads</button>
+      </div>
+    </div>
+    <div class="dashboard-nav-group" data-category="hr" hidden>
+      <button class="dashboard-nav-trigger" type="button" aria-expanded="false" aria-controls="hub-menu-management"><span>Human Resources</span> <span id="management-pending-count" class="applications-count" hidden></span></button>
+      <div id="hub-menu-management" class="dashboard-nav-panel" hidden>
+        <button type="button" data-view="drivers" id="drivers-nav" style="display:none">Driver / Department Management</button>
+        <button type="button" data-view="applications" id="applications-nav" style="display:none">Driver Applications <span id="applications-pending-count" class="applications-count" hidden></span></button>
+        <button type="button" data-view="staff-applications" id="staff-applications-nav" style="display:none">Staff Applications <span id="staff-pending-count" class="applications-count" hidden></span></button>
+        <button type="button" data-view="recruitment-management" id="recruitment-nav" hidden>Recruitment Center <span id="recruitment-due-badge" class="applications-count" hidden></span></button>
+        <button type="button" data-view="personnel" id="personnel-nav" hidden>Personnel Files</button>
+        <button type="button" data-view="employee-ids" id="employee-id-nav" data-compact-parent="drivers-nav" hidden>Employee ID Tracker</button>
       </div>
     </div>
     <div class="dashboard-nav-group" data-category="company">
-      <button class="dashboard-nav-trigger" type="button" aria-expanded="false" aria-controls="hub-menu-company"><span>Company</span></button>
+      <button class="dashboard-nav-trigger" type="button" aria-expanded="false" aria-controls="hub-menu-company"><span>Company Center</span></button>
       <div id="hub-menu-company" class="dashboard-nav-panel" hidden>
         <button type="button" data-view="announcements">Announcements</button>
+        <button type="button" id="handbook-nav" data-view="handbook" hidden>Company Handbook</button>
         <button type="button" data-view="staff-resources" id="staff-resources-nav" style="display:none">Staff Resources</button>
       </div>
     </div>
-    <div class="dashboard-nav-group" data-category="management" hidden>
-      <button class="dashboard-nav-trigger" type="button" aria-expanded="false" aria-controls="hub-menu-management"><span>Management</span> <span id="management-pending-count" class="applications-count" hidden></span></button>
-      <div id="hub-menu-management" class="dashboard-nav-panel" hidden>
-        <button type="button" data-view="applications" id="applications-nav" style="display:none">Applications <span id="applications-pending-count" class="applications-count" hidden></span></button>
-        <button type="button" data-view="recruitment-management" id="recruitment-nav" hidden>Recruitment Center <span id="recruitment-due-badge" class="applications-count" hidden></span></button>
-        <button type="button" data-view="staff-applications" id="staff-applications-nav" style="display:none">Staff Applications <span id="staff-pending-count" class="applications-count" hidden></span></button>
-        <button type="button" data-view="drivers" id="drivers-nav" style="display:none">Driver / Department Management</button>
-        <button type="button" data-view="personnel" id="personnel-nav" hidden>Employee Personnel Files</button>
-        <button type="button" data-view="department-reports" id="dept-report-nav" hidden>Department Reports</button>
-        <button type="button" data-view="employee-ids" id="employee-id-nav" hidden>Employee ID Tracker</button>
+    <div class="dashboard-nav-group" data-category="executive" hidden>
+      <button class="dashboard-nav-trigger" type="button" aria-expanded="false" aria-controls="hub-menu-executive"><span>Executive Center</span></button>
+      <div id="hub-menu-executive" class="dashboard-nav-panel" hidden>
         <button type="button" data-view="executive" id="executive-nav" hidden>Executive Dashboard</button>
         <button type="button" data-view="leadership" id="leadership-nav" style="display:none">Executive Administration</button>
-        <button type="button" data-view="award-management" id="award-management-nav" style="display:none">Awards Management</button>
+        <button type="button" data-view="department-reports" id="dept-report-nav" hidden>Department Reports</button>
+        <button type="button" data-view="award-management" id="award-management-nav" data-compact-parent="leadership-nav" style="display:none">Awards Management</button>
       </div>
     </div>
   </nav>
@@ -501,6 +509,7 @@ body.authenticated .panel{width:100%;padding:26px}
   </section>
 
   <section id="view-personnel" class="dash-section">
+    <div class="hub-subnav"><button type="button" class="secondary" data-hub-shortcut="profile-nav" data-hub-requires="personnel-self-nav" hidden>Back to My Profile</button></div>
     <h2>Employee Personnel Files</h2>
     <p class="muted">Private URF member records. Access is limited by your role and department. Changes are made in the original management sections.</p>
     <div class="dash-card">
@@ -548,6 +557,7 @@ body.authenticated .panel{width:100%;padding:26px}
   </section>
 
   <section id="view-employee-ids" class="dash-section">
+    <div class="hub-subnav"><button type="button" class="secondary" data-hub-shortcut="drivers-nav" hidden>Back to Driver Management</button></div>
     <h2>Employee ID Tracker</h2>
     <p class="muted">Permanent IDs use URF-0001 to URF-9999. New IDs are assigned after orientation clearance. Existing valid IDs are preserved; gaps and retired numbers are never reused.</p>
     <article class="dash-card">
@@ -575,6 +585,12 @@ body.authenticated .panel{width:100%;padding:26px}
 
   <section id="view-profile" class="dash-section">
     <div class="eyebrow">Personal information</div><h2>My Driver Profile</h2>
+    <div class="hub-subnav" aria-label="Profile tools">
+      <button type="button" class="secondary" data-hub-shortcut="my-awards-nav">My Awards</button>
+      <button type="button" class="secondary" data-hub-shortcut="referral-nav" hidden>Driver Referrals</button>
+      <button type="button" class="secondary" data-hub-shortcut="testimonial-nav" hidden>Driver Reviews</button>
+      <button type="button" class="secondary" data-hub-shortcut="personnel-self-nav" hidden>My Personnel File</button>
+    </div>
     <div class="profile-grid">
       <div class="profile-field"><small>Driver name</small><strong id="profile-name">Not linked</strong></div>
       <div class="profile-field"><small>Company rank · HR managed</small><strong id="profile-rank">Not assigned</strong></div>
@@ -586,7 +602,7 @@ body.authenticated .panel{width:100%;padding:26px}
       <div class="profile-field"><small>Assigned fleet trucks</small><strong id="fleet-my-trucks">Checking…</strong></div>
       <div class="profile-field"><small>Assigned fleet trailers</small><strong id="fleet-my-trailers">Checking…</strong></div>
       <div class="profile-field"><small>Account email</small><strong id="profile-email">—</strong></div>
-      <div class="profile-field"><small>Awards earned</small><strong id="profile-award-count">Checking…</strong><button type="button" id="profile-awards-link" class="secondary">View my awards</button></div>
+      <div class="profile-field"><small>Awards earned</small><strong id="profile-award-count">Checking…</strong></div>
     </div>
     <article class="training-record" id="trucky-link-card" style="margin-top:16px">
       <h3>Connect Your Trucky Account</h3>
@@ -813,6 +829,7 @@ body.authenticated .panel{width:100%;padding:26px}
   </section>
 
   <section id="view-testimonials" class="dash-section">
+    <div class="hub-subnav"><button type="button" class="secondary" data-hub-shortcut="profile-nav">Back to My Profile</button></div>
     <h2>Driver Reviews</h2>
     <p class="muted">Share your honest experience with URF. Reviews of any rating are welcome and will appear on the public homepage only after leadership checks them for authenticity, privacy and respectful content.</p>
     <button type="button" id="testimonial-refresh" class="secondary" style="width:auto">REFRESH REVIEWS</button>
@@ -838,6 +855,7 @@ body.authenticated .panel{width:100%;padding:26px}
   </section>
 
   <section id="view-referrals" class="dash-section">
+    <div class="hub-subnav"><button type="button" class="secondary" data-hub-shortcut="profile-nav">Back to My Profile</button></div>
     <h2>Driver Referral Program</h2>
     <p class="muted">Help URF grow voluntarily. A referral earns credit after HR approval, orientation clearance and at least 30 days of verified active membership afterward. Referrals do not change rank or fleet eligibility.</p>
     <button type="button" class="secondary" id="referral-refresh" style="width:auto">REFRESH REFERRALS</button>
@@ -871,6 +889,7 @@ body.authenticated .panel{width:100%;padding:26px}
   </section>
 
     <section id="view-my-awards" class="dash-section">
+    <div class="hub-subnav"><button type="button" class="secondary" data-hub-shortcut="profile-nav">Back to My Profile</button></div>
       <h2>My Awards &amp; Achievements</h2>
       <p class="muted">Your official United Roads Freight recognition history.</p>
       <div class="award-actions"><button id="award-personal-refresh" class="secondary" type="button">Refresh</button></div>
@@ -879,6 +898,7 @@ body.authenticated .panel{width:100%;padding:26px}
       <article class="dash-card"><h3>Award catalog</h3><p class="muted">Mileage and service awards are verified by leadership. No mandatory mileage quota applies.</p><div id="award-catalog"></div></article>
     </section>
     <section id="view-award-management" class="dash-section">
+    <div class="hub-subnav"><button type="button" class="secondary" data-hub-shortcut="leadership-nav" hidden>Back to Executive Administration</button></div>
       <h2>Awards Management</h2><p id="award-management-access" class="muted"></p>
       <article class="dash-card">
         <h3>Nominate or issue an award</h3>
@@ -909,7 +929,7 @@ body.authenticated .panel{width:100%;padding:26px}
         <article class="exec-metric"><small>DRIVER RECORDS</small><strong id="exec-drivers">—</strong><span class="muted">All driver records</span><button type="button" class="secondary" data-exec-target="drivers">Driver management</button></article>
         <article class="exec-metric"><small>ACTIVE DRIVERS</small><strong id="exec-active">—</strong><span class="muted">Status recorded as Active</span><button type="button" class="secondary" data-exec-target="drivers">View drivers</button></article>
         <article class="exec-metric"><small>PENDING APPLICATIONS</small><strong id="exec-applications">—</strong><span class="muted">Awaiting HR review</span><button type="button" class="secondary" data-exec-target="applications">Review applications</button></article>
-        <article class="exec-metric"><small>TRAINING IN PROGRESS</small><strong id="exec-training">—</strong><span class="muted">Training records in progress</span><button type="button" class="secondary" data-exec-target="training">Training dashboard</button></article>
+        <article class="exec-metric"><small>TRAINING IN PROGRESS</small><strong id="exec-training">—</strong><span class="muted">Training records in progress</span><button type="button" class="secondary" data-exec-target="training-management">Training dashboard</button></article>
         <article class="exec-metric"><small>PENDING LEAVE</small><strong id="exec-leave">—</strong><span class="muted">Time-off requests</span><button type="button" class="secondary" data-exec-target="requests">Review requests</button></article>
         <article class="exec-metric"><small>PENDING PROMOTIONS</small><strong id="exec-promotions">—</strong><span class="muted">Rank and role requests</span><button type="button" class="secondary" data-exec-target="requests">Review requests</button></article>
         <article class="exec-metric"><small>FLEET TRUCKS</small><strong id="exec-trucks">—</strong><span class="muted">Registered non-retired tractors</span><button type="button" class="secondary" data-exec-target="fleet">Fleet management</button></article>
@@ -1041,6 +1061,7 @@ body.authenticated .panel{width:100%;padding:26px}
     <section id="view-drivers" class="dash-section">
     <div class="eyebrow" id="drivers-management-eyebrow">Management</div><h2 id="drivers-management-title">Driver Management</h2>
     <p class="muted" id="drivers-management-description">Manage driver records according to your assigned permissions.</p>
+    <div class="hub-subnav"><button type="button" class="secondary" data-hub-shortcut="employee-id-nav" hidden>Employee ID Tracker</button></div>
     <label for="driver-management-search">Search drivers</label>
     <input id="driver-management-search" type="search" placeholder="Search by name, email, department, or driver ID">
     <section id="discipline-management-panel" class="dash-card" style="display:none;margin:18px 0">
@@ -1111,6 +1132,7 @@ body.authenticated .panel{width:100%;padding:26px}
   <section id="view-leadership" class="dash-section">
     <div class="eyebrow">Executive access only</div><h2>Leadership Administration</h2>
     <p class="muted">Appoint, update, and remove company leadership permissions. Changes are recorded in the leadership audit history.</p>
+    <div class="hub-subnav"><button type="button" class="secondary" data-hub-shortcut="award-management-nav" hidden>Awards Management</button></div>
     <div class="dash-card">
       <h3>Find an approved Driver Hub member</h3>
       <form id="leadership-search-form">
@@ -4029,13 +4051,24 @@ function closeDashboardMenus(restoreFocus = false) {
     trigger.setAttribute("aria-expanded", "false");
   });
 }
+const hubShortcuts=[...document.querySelectorAll("[data-hub-shortcut]")];
+const compactParent=item=>item.dataset.compactParent?document.getElementById(item.dataset.compactParent):null;
 function syncDashboardMenus() {
+  for(const item of dashboardItems){
+    const parent=compactParent(item);
+    item.classList.toggle("hub-consolidated",!!parent&&dashboardItemVisible(parent));
+  }
+  for(const shortcut of hubShortcuts){
+    const route=document.getElementById(shortcut.dataset.hubShortcut);
+    const requires=shortcut.dataset.hubRequires?document.getElementById(shortcut.dataset.hubRequires):null;
+    shortcut.hidden=!route||!dashboardItemVisible(route)||!!(requires&&!dashboardItemVisible(requires));
+  }
   dashboardGroups.forEach(group => {
     const items = [...group.querySelectorAll("[data-view]")];
     const trigger = group.querySelector(".dashboard-nav-trigger");
     const panel = group.querySelector(".dashboard-nav-panel");
-    group.hidden = !items.some(dashboardItemVisible);
-    trigger.classList.toggle("active", items.some(item => dashboardItemVisible(item) && item.classList.contains("active")));
+    group.hidden = !items.some(item=>dashboardItemVisible(item)&&!item.classList.contains("hub-consolidated"));
+    trigger.classList.toggle("active", items.some(item => dashboardItemVisible(item) && (item.classList.contains("active") || dashboardItems.some(child=>compactParent(child)===item&&child.classList.contains("active")&&dashboardItemVisible(child)))));
     if (group.hidden) {
       panel.hidden = true;
       trigger.setAttribute("aria-expanded", "false");
@@ -4106,6 +4139,14 @@ dashboardItems.forEach(button => {
     syncDashboardMenus();
   });
 });
+hubShortcuts.forEach(button=>button.addEventListener("click",()=>{
+  const route=document.getElementById(button.dataset.hubShortcut);
+  const requires=button.dataset.hubRequires?document.getElementById(button.dataset.hubRequires):null;
+  if(button.hidden||!route||!dashboardItemVisible(route)||(requires&&!dashboardItemVisible(requires)))return;
+  route.click();
+  const section=document.getElementById("view-"+route.dataset.view);
+  if(section?.classList.contains("active")){const h=section.querySelector("h2");if(h){h.tabIndex=-1;h.focus();}}
+}));
 // Existing role checks change inline display styles and application count asynchronously.
 const dashboardMenuObserver = new MutationObserver(syncDashboardMenus);
 dashboardItems.forEach(item => dashboardMenuObserver.observe(item, {attributes:true, attributeFilter:["style","hidden"]}));
@@ -4196,7 +4237,6 @@ document.getElementById("overview-download-link").addEventListener("click",()=>d
 document.getElementById("overview-announcements-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="announcements"]')?.click());
 document.getElementById("overview-events-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="convoys"]')?.click());
 document.getElementById("overview-profile-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="profile"]')?.click());
-document.getElementById("profile-awards-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="my-awards"]')?.click());
 document.getElementById("overview-leave-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="requests"]')?.click());
 document.getElementById("overview-promotion-link").addEventListener("click",()=>document.querySelector('.dashboard-nav [data-view="requests"]')?.click());
 document.getElementById("announcement-form").addEventListener("submit",async event=>{
