@@ -26,8 +26,8 @@ function fixture() {
 const mod={name:"Test only",game:"ATS",requirement:"Required",version:"1.0",gameVersion:"test",convoy:"Not tested",downloadUrl:"https://example.invalid/test",loadOrder:1,instructions:"Test instructions",description:"",changeNote:"Test release"};
 test("scope derives from authoritative leadership role and title",()=>{
   assert.deepEqual(modScopes({role:"operations_manager",title:"ATS Operations Manager"}),["ATS"]);
-  assert.deepEqual(modScopes({role:"operations_manager",title:"ETS Operations Manager"}),["ETS2"]);
-  assert.deepEqual(modScopes({role:"admin"}),["ATS","ETS2"]);
+  assert.deepEqual(modScopes({role:"operations_manager",title:"ETS Operations Manager"}),[]);
+  assert.deepEqual(modScopes({role:"admin"}),["ATS"]);
   assert.deepEqual(modScopes({role:"hr"}),[]);
 });
 test("catalog denies anonymous and applicant access; drivers cannot write",async()=>{

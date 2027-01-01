@@ -4,10 +4,9 @@ const admin = require("firebase-admin");
 const BASE = "https://e.truckyapp.com/api";
 const COMPANY_ID = "21594";
 
-// Trucky game IDs: 1 = ETS2, 2 = ATS
+// Trucky game ID for American Truck Simulator
 const GAMES = {
-  ATS: 2,
-  ETS2: 1
+  ATS: 2
 };
 
 function required(name) {
@@ -157,10 +156,9 @@ async function getMemberStats(gameId, dates) {
 
 async function syncIndividualDriverStats(db, dates) {
   console.log("Retrieving Trucky member list and individual game statistics...");
-  const [members, atsRows, ets2Rows, driversSnap] = await Promise.all([
+  const [members, atsRows, driversSnap] = await Promise.all([
     getAllCompanyMembers(),
     getMemberStats(GAMES.ATS, dates),
-    getMemberStats(GAMES.ETS2, dates),
     db.collection("drivers").get()
   ]);
 
@@ -170,7 +168,6 @@ async function syncIndividualDriverStats(db, dates) {
     if (steamId) memberBySteamId.set(steamId, member);
   }
   const atsByUserId = new Map(atsRows.map(row => [String(row.user_id), row]));
-  const ets2ByUserId = new Map(ets2Rows.map(row => [String(row.user_id), row]));
 
   const batch = db.batch();
   let linked = 0;
@@ -184,9 +181,13 @@ async function syncIndividualDriverStats(db, dates) {
     const truckyMember = memberBySteamId.get(steamId);
     const statsRef = db.collection("driverTruckyStats").doc(driver.authUid || driverDoc.id);
 
+    const prior = (await statsRef.get()).data();
+    const legacy = prior?.ets2 && !prior.legacyEts2Snapshot ? {legacyEts2Snapshot:{stats:prior.ets2,ats:prior.ats??null,month:prior.month??null,year:prior.year??null,updatedAt:prior.updatedAt??null}} : {};
+
     if (!truckyMember) {
       pending += 1;
       batch.set(statsRef, {
+        ...legacy,
         linkStatus: "pending_verification",
         message: "Steam account has not yet been matched to a current Trucky company member.",
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
@@ -198,6 +199,7 @@ async function syncIndividualDriverStats(db, dates) {
     if (truckyUserId == null) {
       pending += 1;
       batch.set(statsRef, {
+        ...legacy,
         linkStatus: "pending_verification",
         message: "Trucky member record did not include a member ID.",
         updatedAt: admin.firestore.FieldValue.serverTimestamp()
@@ -206,8 +208,8 @@ async function syncIndividualDriverStats(db, dates) {
     }
 
     const ats = atsByUserId.get(String(truckyUserId)) || {};
-    const ets2 = ets2ByUserId.get(String(truckyUserId)) || {};
     batch.set(statsRef, {
+      ...legacy,
       linkStatus: "verified",
       truckyUserId: Number(truckyUserId),
       truckyName: truckyMember.name || driver.name || driver.displayName || "",
@@ -220,13 +222,6 @@ async function syncIndividualDriverStats(db, dates) {
         jobs: Number(ats.jobs || 0),
         cargoMass: Number(ats.cargo_mass || 0),
         revenue: Number(ats.revenue || 0)
-      },
-      ets2: {
-        drivenDistance: Number(ets2.driven_distance || 0),
-        distanceUnit: "km",
-        jobs: Number(ets2.jobs || 0),
-        cargoMass: Number(ets2.cargo_mass || 0),
-        revenue: Number(ets2.revenue || 0)
       },
       updatedAt: admin.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
@@ -256,53 +251,43 @@ async function main() {
   console.log("Retrieving United Roads Freight statistics...");
   console.log(`Month: ${dates.month}/${dates.year}`);
 
-  const [company, allTime, ats, ets2, atsJobs, ets2Jobs] =
+  const [company, allTime, ats, atsJobs] =
     await Promise.all([
       truckyGet(`/v1/company/${COMPANY_ID}`),
       truckyGet(`/v1/company/${COMPANY_ID}/stats`),
       getDistance(GAMES.ATS, dates),
-      getDistance(GAMES.ETS2, dates),
-      getCompletedJobs(GAMES.ATS, dates),
-      getCompletedJobs(GAMES.ETS2, dates)
+      getCompletedJobs(GAMES.ATS, dates)
     ]);
 
-  // Preserve each game's native unit: ATS in miles, ETS2 in kilometres.
+  // Display ATS distance in miles.
   // Trucky may return either mi or km, so normalize defensively.
   const toMiles = (value, unit) => unit === "mi" ? value : unit === "km" ? value / 1.609344 : (() => { throw new Error(`Unsupported ATS distance unit: ${unit}`); })();
-  const toKilometres = (value, unit) => unit === "km" ? value : unit === "mi" ? value * 1.609344 : (() => { throw new Error(`Unsupported ETS2 distance unit: ${unit}`); })();
 
   const atsDistance = toMiles(ats.distance, ats.unit);
-  const ets2Distance = toKilometres(ets2.distance, ets2.unit);
-  const totalDistanceKm = atsDistance * 1.609344 + ets2Distance;
 
   const publicStats = {
     source: "Trucky VTC Hub",
     companyId: Number(COMPANY_ID),
     companyName: company.name || "United Roads Freight",
-    game: "ATS and ETS2",
+    game: "ATS",
 
     activeDrivers: Number(
       company.members_count ?? allTime.members ?? 0
     ),
 
     atsDistance,
-    ets2Distance,
-    totalDistance: totalDistanceKm,
-    distanceUnit: "km",
 
     monthlyJobsATS: atsJobs,
-    monthlyJobsETS2: ets2Jobs,
-    deliveriesCompleted: atsJobs + ets2Jobs,
 
-    allTimeJobs: Number(allTime.jobs || 0),
-    vehicles: Number(allTime.vehicles || 0),
-    garages: Number(allTime.garages || 0),
 
     updatedAt: admin.firestore.FieldValue.serverTimestamp()
   };
 
-  await db.doc("publicCompanyStats/trucky").set(
-    publicStats,
+  const publicRef = db.doc("publicCompanyStats/trucky");
+  const previous = (await publicRef.get()).data();
+  const legacy = previous?.ets2Distance != null && !previous.legacyCombinedSnapshot ? {legacyCombinedSnapshot:{atsDistance:previous.atsDistance??null,monthlyJobsATS:previous.monthlyJobsATS??null,ets2Distance:previous.ets2Distance,monthlyJobsETS2:previous.monthlyJobsETS2??null,totalDistance:previous.totalDistance??null,distanceUnit:previous.distanceUnit??null,deliveriesCompleted:previous.deliveriesCompleted??null,updatedAt:previous.updatedAt??null}} : {};
+  await publicRef.set(
+    {...publicStats,...legacy},
     { merge: true }
   );
 
@@ -310,13 +295,8 @@ async function main() {
   console.log(JSON.stringify({
     drivers: publicStats.activeDrivers,
     atsDistance,
-    ets2Distance,
     atsUnit: "mi",
-    ets2Unit: "km",
-    totalUnit: "km",
     atsJobs,
-    ets2Jobs,
-    deliveriesCompleted: publicStats.deliveriesCompleted
   }));
 }
 

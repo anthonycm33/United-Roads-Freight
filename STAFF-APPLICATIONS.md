@@ -1,7 +1,7 @@
 # URF Staff & Leadership Applications
 
 ## Initial launch and ongoing recruitment
-The public recruitment page links to staff-application.html. Initially only Head of ETS Operations (ETS2) is open. Executives can pause that opening or, after actually appointing the head, mark the position filled in Driver Hub > Management > Staff Applications. The UI then enables Trainer and Recruiter openings (ATS, ETS2, or both), which executives may individually pause. The server enforces the phase and open position at submission time.
+The public recruitment page links to staff-application.html. Trainer and Recruiter openings are ATS only and can be independently enabled or paused by executives in Driver Hub > Management > Staff Applications. Existing opening flags are retained; new installations start paused. Older staff applications remain available for authorized HR review.
 
 The form does not create an authentication account, grant permissions, or assign ranks. Approved applications are hiring decisions; existing authorized account/leadership administration remains responsible for account creation and onboarding. HR, CHRO, CEO/COO, Director of Operations and Operations Managers can review and delete staff applications. Only CEO/COO (admin/ceo/coo) configure openings. Statuses: Pending, Under review, Interview, Approved, Denied. Private notes never leave the authorized callable. The application list is paginated, and the pending count refreshes every 45 seconds while signed in. Reviewers should coordinate interview time zones with candidates.
 

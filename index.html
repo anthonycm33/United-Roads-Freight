@@ -72,7 +72,7 @@ footer{padding:35px 0;background:#060b13;border-top:1px solid var(--line)}.foot{
 </div></header>
 <main>
 <section class="hero" id="home"><div class="wrap"><div class="hero-content">
- <div class="eyebrow">ATS &amp; ETS2 · Virtual trucking company</div>
+ <div class="eyebrow">ATS · Virtual trucking company</div>
  <h1>Drive with<br><span>United Roads.</span></h1>
  <p>Professional standards. A team-first mindset. Every mile moves us forward. Find your place on the road with United Roads Freight.</p>
  <div class="actions"><a class="btn" href="recruitment.html">Apply to join</a><a class="btn outline" href="https://discord.gg/QnFbwR48MJ" target="_blank" rel="noopener">Join our Discord</a></div>
@@ -82,14 +82,12 @@ footer{padding:35px 0;background:#060b13;border-top:1px solid var(--line)}.foot{
   <div class="section-head">
    <div class="eyebrow">United Roads Freight • Trucky VTC Hub</div>
    <h2>Company Statistics</h2>
-   <p>Every delivery moves our team forward. Follow our current-month ATS and ETS2 progress.</p>
+   <p>Every delivery moves our team forward. Follow our current-month ATS progress.</p>
   </div>
   <div class="stats-grid" aria-live="polite">
    <article class="metric"><span class="metric-label">Active Drivers</span><strong class="metric-value" id="urf-stat-drivers">—</strong><span class="metric-note">Current company members</span></article>
    <article class="metric"><span class="metric-label">ATS Distance (Miles)</span><strong class="metric-value" id="urf-stat-ats-distance">—</strong><span class="metric-note">American Truck Simulator • Current month</span></article>
-   <article class="metric"><span class="metric-label">ETS2 Distance</span><strong class="metric-value" id="urf-stat-ets2-distance">—</strong><span class="metric-note">Euro Truck Simulator 2 • Current month</span></article>
-   <article class="metric"><span class="metric-label">Combined Distance</span><strong class="metric-value" id="urf-stat-total-distance">—</strong><span class="metric-note">ATS + ETS2 • Current month</span></article>
-   <article class="metric"><span class="metric-label">Deliveries Completed</span><strong class="metric-value" id="urf-stat-deliveries">—</strong><span class="metric-note">Completed company jobs</span></article>
+   <article class="metric"><span class="metric-label">Deliveries Completed</span><strong class="metric-value" id="urf-stat-deliveries">—</strong><span class="metric-note">ATS jobs • Current month</span></article>
    <article class="metric"><span class="metric-label">Last Updated</span><strong class="metric-value" id="urf-stat-updated" style="font-size:20px">Awaiting sync</strong><span class="metric-note">Trucky company data</span></article>
   </div>
   <p class="stats-status" id="urf-stats-status">Statistics panel prepared — waiting for the secure Trucky-to-Firebase connection.</p>
@@ -170,7 +168,7 @@ footer{padding:35px 0;background:#060b13;border-top:1px solid var(--line)}.foot{
   <div class="section-head">
    <div class="eyebrow">Back the community</div>
    <h2>Support United Roads Freight</h2>
-   <p>Help us keep building a welcoming ATS and ETS2 virtual trucking community. Voluntary contributions can help with community hosting, company equipment, custom headquarters and garages, approved modifications, and community events.</p>
+   <p>Help us keep building a welcoming ATS virtual trucking community. Voluntary contributions can help with community hosting, company equipment, custom headquarters and garages, approved modifications, and community events.</p>
   </div>
   <div class="card" style="max-width:760px">
    <div class="icon" aria-hidden="true">♥</div>
@@ -475,14 +473,9 @@ if (!configured) {
         return;
       }
       const number = value => Number.isFinite(Number(value)) ? Math.round(Number(value)).toLocaleString("en-US") : "—";
-      const unit = data.distanceUnit || "km";
-      const distance = value => `${number(value)} ${unit}`;
-      const ats = Number(data.atsDistance || 0), ets2 = Number(data.ets2Distance || 0);
       put("urf-stat-drivers", number(data.activeDrivers));
       put("urf-stat-ats-distance", `${number(data.atsDistance || 0)} mi`);
-      put("urf-stat-ets2-distance", distance(data.ets2Distance));
-      put("urf-stat-total-distance", distance(data.totalDistance ?? ats + ets2));
-      put("urf-stat-deliveries", number(data.deliveriesCompleted));
+      put("urf-stat-deliveries", number(data.monthlyJobsATS ?? NaN));
       const updated = data.updatedAt?.toDate ? data.updatedAt.toDate() : (data.updatedAt ? new Date(data.updatedAt) : null);
       put("urf-stat-updated", updated && !Number.isNaN(updated.getTime()) ? updated.toLocaleString() : "Not available");
       put("urf-stats-status", "Current-month company statistics are being supplied by Trucky.");

@@ -27,7 +27,7 @@ async function handleApplication(request,{db,FieldValue,HttpsError}) {
     throw new HttpsError("failed-precondition", "An email login is required.");
   }
   const limits = {
-    name:80, discord:60, atsExperience:100, etsExperience:100,
+    name:80, discord:60, atsExperience:100,
     game:100, previousVtc:100, previousVtcNames:1000, drivingExperience:1500,
     drivingPlatform:100, scheduledConvoys:100, convoyRules:100,
     singlePlayerInterest:100, realisticDriving:100, availableDays:100,
@@ -45,6 +45,8 @@ async function handleApplication(request,{db,FieldValue,HttpsError}) {
     }
     answers[field] = value.trim();
   }
+  if (!["ATS","American Truck Simulator"].includes(answers.game)) throw new HttpsError("invalid-argument","URF applications are for American Truck Simulator only.");
+  answers.game = "American Truck Simulator";
   if (!Number.isInteger(input.age) || input.age < 18 || input.age > 120) {
     throw new HttpsError("invalid-argument", "Applicants must be at least 18 years old.");
   }

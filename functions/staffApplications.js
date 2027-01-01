@@ -5,19 +5,18 @@ const REVIEW_ROLES = ["admin", "ceo", "coo", "hr", "chro", "director_operations"
 const EXEC_ROLES = ["admin", "ceo", "coo"];
 const STATUSES = ["pending", "under_review", "interview", "approved", "denied"];
 const POSITIONS = [
-  { id: "ets_head", title: "Head of ETS Operations", divisions: ["ETS2"], description: "Launch and oversee URF's European division, fleet, training and recruitment." },
-  { id: "trainer", title: "Trainer", divisions: ["ATS", "ETS2", "Both"], description: "Help new drivers complete onboarding and training." },
-  { id: "recruiter", title: "Recruiter", divisions: ["ATS", "ETS2", "Both"], description: "Recruit drivers and support applicant interviews and onboarding." }
+  { id: "trainer", title: "Trainer", divisions: ["ATS"], description: "Help new drivers complete onboarding and training." },
+  { id: "recruiter", title: "Recruiter", divisions: ["ATS"], description: "Recruit drivers and support applicant interviews and onboarding." }
 ];
-const DEFAULT = { headFilled: false, headOpen: true, trainerOpen: false, recruiterOpen: false, revision: 0 };
+const DEFAULT = { trainerOpen: false, recruiterOpen: false, revision: 0 };
 const digest = value => createHash("sha256").update(value).digest("hex");
 function settings(snap) {
   if (!snap.exists) return {...DEFAULT};
   const d = snap.data();
-  return {headFilled:d.headFilled===true, headOpen:d.headOpen===true, trainerOpen:d.trainerOpen===true, recruiterOpen:d.recruiterOpen===true, revision:d.revision||0};
+  return {trainerOpen:d.trainerOpen===true, recruiterOpen:d.recruiterOpen===true, revision:d.revision||0};
 }
 function openings(s) {
-  return POSITIONS.filter(p => p.id === "ets_head" ? !s.headFilled && s.headOpen : s.headFilled && s[p.id+"Open"]);
+  return POSITIONS.filter(p => s[p.id+"Open"]);
 }
 function str(value, label, max, HttpsError, required=true) {
   if (typeof value !== "string" || value.trim().length > max || (required && !value.trim()))
@@ -70,15 +69,14 @@ async function handleStaffApplication(request,{db,FieldValue,HttpsError}) {
   if(op==="staffSaveSettings") {
     if(!EXEC_ROLES.includes(role)) throw new HttpsError("permission-denied","Only executive leadership can configure openings.");
     const v=d.settings||{};
-    for(const key of ["headFilled","headOpen","trainerOpen","recruiterOpen"]) if(typeof v[key]!=="boolean") throw new HttpsError("invalid-argument","Invalid opening settings.");
-    if((v.headFilled && v.headOpen)||(!v.headFilled&&(v.trainerOpen||v.recruiterOpen))) throw new HttpsError("invalid-argument","Fill the ETS head role before opening Trainer or Recruiter positions.");
+    for(const key of ["trainerOpen","recruiterOpen"]) if(typeof v[key]!=="boolean") throw new HttpsError("invalid-argument","Invalid opening settings.");
     return db.runTransaction(async tx=>{
       const [snap,actor]=await Promise.all([tx.get(config),tx.get(leader)]);
       if(!EXEC_ROLES.includes(actor.get("role"))) throw new HttpsError("permission-denied","Executive access required.");
       const old=settings(snap);
       if(v.revision!==old.revision) throw new HttpsError("aborted","Settings changed. Refresh and try again.");
-      const next={headFilled:v.headFilled,headOpen:v.headOpen,trainerOpen:v.trainerOpen,recruiterOpen:v.recruiterOpen,revision:old.revision+1};
-      tx.set(config,{...next,updatedBy:uid,updatedAt:FieldValue.serverTimestamp()});
+      const next={trainerOpen:v.trainerOpen,recruiterOpen:v.recruiterOpen,revision:old.revision+1};
+      tx.set(config,{...next,updatedBy:uid,updatedAt:FieldValue.serverTimestamp()},{merge:true});
       return {settings:next,canConfigure:true};
     });
   }

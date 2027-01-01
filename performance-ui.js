@@ -28,10 +28,10 @@ export function createPerformanceHub({auth,manageLeadership}){
   header.append(el("h3","Trucky driving statistics"),el("p",stats?.state==="verified"?period+" · Last synced: "+time(stats.updatedAt):stats?.state==="unverified"?"No verified Trucky statistics yet. Link your Trucky account in My Profile and wait for a successful sync.":"Trucky statistics could not be loaded."));
   if(stats?.state==="verified"){
    const p=el("div",undefined,"performance-games");
-   for(const [title,g,unit,c] of [["American Truck Simulator",stats.ats,"mi","USD"],["Euro Truck Simulator 2",stats.ets2,"km","EUR"]]){
+   for(const [title,g,unit,c] of [["American Truck Simulator",stats.ats,"mi","USD"]]){
     const game=el("div",undefined,"performance-game");game.append(el("h4",title),el("strong",format(g.distance,unit),"performance-value"),el("p",format(g.deliveries)+" deliveries"),el("p","In-game revenue: "+currency(g.revenue,c)));p.append(game);
    }
-   header.append(p,el("p","Combined deliveries: "+format(stats.deliveries)));
+   header.append(p);
   }
   grid.append(header);
   const t=data.training;
