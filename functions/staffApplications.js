@@ -1,6 +1,7 @@
 const { createHash } = require("node:crypto");
+const QUESTION_SCHEMA = require("./staffApplicationQuestions.json");
 
-const STAFF_OPERATIONS = new Set(["staffOpenings", "staffApply", "staffSettings", "staffSaveSettings", "staffList", "staffPending", "staffReview", "staffDelete"]);
+const STAFF_OPERATIONS = new Set(["staffOpenings", "staffApply", "staffApplyV2", "staffSettings", "staffSaveSettings", "staffList", "staffPending", "staffReview", "staffDelete"]);
 const REVIEW_ROLES = ["admin", "ceo", "coo", "hr", "chro", "director_operations", "operations_manager"];
 const EXEC_ROLES = ["admin", "ceo", "coo"];
 const STATUSES = ["pending", "under_review", "interview", "approved", "denied"];
@@ -37,13 +38,50 @@ function applicant(d, HttpsError) {
     motivation:str(a.motivation,"Motivation",2000,HttpsError), qualifications:str(a.qualifications,"Qualifications",2000,HttpsError),
     goals:str(a.goals,"Goals",2000,HttpsError), adult:true, consent:true};
 }
+// Store the server-approved question text with each answer so older versions remain readable.
+function applicantV2(d, HttpsError) {
+  const a=d.application;
+  const fail=message=>{throw new HttpsError("invalid-argument",message);};
+  if(!a||typeof a!=="object"||Array.isArray(a)||a.website||a.consent!==true)fail("Check the application.");
+  const position=POSITIONS.find(p=>p.id===a.positionId);
+  if(!position||a.division!=="ATS")fail("Choose an eligible ATS position.");
+  if(!a.answers||typeof a.answers!=="object"||Array.isArray(a.answers))fail("Application answers are required.");
+  if(!a.acknowledgments||typeof a.acknowledgments!=="object"||Array.isArray(a.acknowledgments)||
+    QUESTION_SCHEMA.acknowledgments.some(q=>a.acknowledgments[q.id]!==true))fail("All six acknowledgments are required.");
+  const answers={}, sections=[];
+  for(const section of QUESTION_SCHEMA.roles[position.id]){
+    const recorded=[];
+    for(const q of section.questions){
+      if(q.when&&answers[q.when.id]!==q.when.value)continue;
+      let value=a.answers[q.id];
+      if(q.type==="number"){
+        if(!Number.isInteger(value)||value<q.min||value>q.max)fail("Applicants must be at least 18 years old.");
+      }else if(q.type==="choice"){
+        if(typeof value!=="string"||!q.options.includes(value))fail("Check: "+q.label);
+      }else {
+        if(q.optional&&value==null)value="";
+        value=str(value,q.label,q.maxLength||2000,HttpsError,!q.optional);
+        if(q.type==="email"){
+          value=value.toLowerCase();
+          if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))fail("Enter a valid email address.");
+        }
+      }
+      answers[q.id]=value;
+      recorded.push({id:q.id,question:q.label,answer:value});
+    }
+    sections.push({title:section.title,answers:recorded});
+  }
+  return {applicationVersion:2,positionId:position.id,positionTitle:position.title,division:"ATS",
+    name:answers.name,discord:answers.discord,email:answers.email,age:answers.age,adult:true,consent:true,
+    sections,acknowledgments:QUESTION_SCHEMA.acknowledgments.map(q=>({id:q.id,statement:q.label,confirmed:true}))};
+}
 async function handleStaffApplication(request,{db,FieldValue,HttpsError}) {
   const d=request.data||{}, op=d.operation;
   const config=db.collection("staffRecruitment").doc("settings");
   const apps=db.collection("staffApplications");
   if(op==="staffOpenings") return {positions:openings(settings(await config.get()))};
-  if(op==="staffApply") {
-    const a=applicant(d,HttpsError);
+  if(op==="staffApply"||op==="staffApplyV2") {
+    const a=op==="staffApplyV2"?applicantV2(d,HttpsError):applicant(d,HttpsError);
     // Duplicate responses never disclose whether an email has applied.
     const ref=apps.doc(digest(a.email+"|"+a.positionId));
     const ip=request.rawRequest?.ip;
@@ -118,4 +156,4 @@ async function handleStaffApplication(request,{db,FieldValue,HttpsError}) {
     return {success:true};
   });
 }
-module.exports={STAFF_OPERATIONS,handleStaffApplication,openings,settings,applicant,DEFAULT};
+module.exports={STAFF_OPERATIONS,handleStaffApplication,openings,settings,applicant,applicantV2,DEFAULT};
